@@ -13,14 +13,14 @@
 
 <main class="pt-40 pb-28 px-6 md:px-10 min-h-[60vh]">
   <div class="max-w-lg mx-auto text-center">
-    <p class="label text-[11px] text-bordeaux mb-4">Thank you</p>
-    <h1 class="font-display text-[32px] leading-tight mb-6">We're confirming your payment.</h1>
-    <p class="text-[15px] text-ink/70 leading-relaxed mb-4">
-      Your order is saved and we're verifying the payment with Paystack now.
-      You'll receive a confirmation by email once it clears.
-    </p>
+    <p class="label text-[11px] text-bordeaux mb-4">Order status</p>
+    <div aria-live="polite">
+      <h1 id="payment-title" class="font-display text-[32px] leading-tight mb-6">Checking your payment</h1>
+      <p id="payment-message" class="text-[15px] text-ink/70 leading-relaxed mb-4">Please wait while we verify your order with Paystack.</p>
+    </div>
     <p id="order-reference" class="text-[13px] text-ink/50 mb-10"></p>
-    <a href="shop.html" class="label text-[11px] underline-grow text-bordeaux">Continue shopping</a>
+    <button id="check-payment" type="button" class="hidden label text-[11px] bg-bordeaux text-ivory px-6 py-3 mr-4 hover:bg-bordeaux-dark focus-visible:outline focus-visible:outline-offset-4 active:opacity-80 disabled:opacity-50">Check again</button>
+    <a id="continue-link" href="shop.html" class="label text-[11px] underline-grow text-bordeaux">Continue shopping</a>
   </div>
 </main>
 
@@ -36,20 +36,79 @@
   renderIconDock();
   renderHeaderDivider();
 
-  (async () => {
-    if (await isSiteLocked()) {
-      await renderLockScreen();
-      document.body.style.visibility = 'visible';
-      return;
-    }
+  const params = new URLSearchParams(location.search);
+  const reference = params.get('reference') || params.get('trxref');
+  const title = document.getElementById('payment-title');
+  const message = document.getElementById('payment-message');
+  const button = document.getElementById('check-payment');
+  const link = document.getElementById('continue-link');
 
-    const reference = new URLSearchParams(location.search).get('reference');
-    if (reference) {
-      document.getElementById('order-reference').textContent = `Order reference: ${reference}`;
+  function removePurchasedItems() {
+    try {
+      const key = 'tawel_payment_' + reference;
+      const paidItems = JSON.parse(sessionStorage.getItem(key) || '[]');
+      if (!paidItems.length) return;
+      const currentCart = getCart();
+      for (const item of paidItems) {
+        const line = currentCart.find(entry => entry.id === item.id && entry.size === item.size);
+        if (line) line.qty -= item.qty;
+      }
+      saveCart(currentCart.filter(item => item.qty > 0));
+      sessionStorage.removeItem(key);
+    } catch {
+      // A browser storage error does not change the verified payment.
     }
+  }
 
-    document.body.style.visibility = 'visible';
-  })();
+  async function checkPayment() {
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/paystack/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference }),
+      });
+      const payment = await response.json().catch(() => null);
+      if (!response.ok) {
+        title.textContent = 'Payment could not be confirmed';
+        message.textContent = payment?.error || 'We could not reach the payment service. Check again before starting another payment.';
+        button.classList.toggle('hidden', response.status < 500);
+        return;
+      }
+      if (payment?.status === 'paid') {
+        removePurchasedItems();
+        title.textContent = 'Payment confirmed';
+        message.textContent = 'Thank you. Tawel Style has received payment for your order.';
+        button.classList.add('hidden');
+      } else if (payment?.status === 'failed') {
+        title.textContent = 'Payment was not completed';
+        message.textContent = 'Your items are still in your cart. You can return to checkout to try again.';
+        button.classList.add('hidden');
+        link.href = 'checkout.html';
+        link.textContent = 'Return to checkout';
+      } else {
+        title.textContent = 'Payment is still pending';
+        message.textContent = 'Check again in a moment before starting another payment.';
+        button.classList.remove('hidden');
+      }
+    } catch {
+      title.textContent = 'Payment could not be confirmed';
+      message.textContent = 'We could not reach the payment service. Check again before starting another payment.';
+      button.classList.remove('hidden');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  document.body.style.visibility = 'visible';
+  if (reference && /^TS-PAY-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(reference)) {
+    document.getElementById('order-reference').textContent = 'Order reference ' + reference;
+    button.addEventListener('click', checkPayment);
+    checkPayment();
+  } else {
+    title.textContent = 'Order reference unavailable';
+    message.textContent = 'Use the link from Paystack to check your order. If you already paid, contact Tawel Style for help.';
+  }
 </script>
 </body>
 </html>

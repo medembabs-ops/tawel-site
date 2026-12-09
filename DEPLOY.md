@@ -1,3 +1,64 @@
+# Tawel Style deployment
+
+## Paystack on Cloudflare Workers
+
+The storefront runs on the `tawel-site` Worker defined in `wrangler.jsonc`.
+Checkout uses the USD prices in the product catalogue. Confirm that Paystack
+has enabled USD payments for the business before going live.
+[Paystack USD requirements](https://support.paystack.com/en/articles/2130690)
+
+### Release
+
+1. Check for any outstanding payments created by the old checkout and reconcile
+   them in Paystack before switching versions. The new Worker accepts payments
+   created by its own checkout.
+2. In the Tawel Supabase project, open **SQL Editor** and run
+   [the Paystack checkout migration](supabase/migrations/20261209_paystack_checkout.sql).
+   Run the migration immediately before deploying the updated Worker, as it
+   removes browser access to create orders.
+3. Deploy the updated `main` branch through the existing Cloudflare Worker build
+   connection, if configured. For a manual deployment, run `npx wrangler deploy`
+   from the repository root while signed in to the correct Cloudflare account.
+
+### Secrets and webhook
+
+1. In Paystack, select the right business and open **Developers → API
+   configuration** (called **Settings → API Keys & Webhooks** on the old
+   dashboard). Copy the **Secret Key** for the mode you are setting up.
+   [Paystack API keys](https://paystack.com/docs/developer-tools/api-keys/)
+2. In Cloudflare, open **Workers & Pages → tawel-site → Settings → Variables
+   and Secrets**. Add or edit `PAYSTACK_SECRET_KEY`, choose **Secret**, paste
+   the value, and deploy. Confirm `SUPABASE_SERVICE_ROLE_KEY` is also set as a
+   Secret, using the existing Supabase project’s `service_role` key.
+   The hosted checkout uses the server key. Keep secret values out of GitHub
+   and chat. [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+3. In the same Paystack mode, set the **Webhook URL** to
+   `https://tawelstyle.com/api/paystack/webhook` for live checkout, or
+   `https://<test-worker-host>/api/paystack/webhook` for the test Worker.
+   The checkout supplies the customer return URL automatically.
+4. If you generate a webhook signing secret in Paystack, add its `whsec_`
+   value as the Cloudflare Secret `PAYSTACK_WEBHOOK_SECRET` for the matching
+   mode. The Worker uses signed events from the API secret until you configure
+   the dedicated webhook secret. [Paystack webhooks](https://paystack.com/docs/payments/webhooks/)
+
+### Test and verify
+
+Use `sk_test_` on a separate Cloudflare Worker, with that Worker's test webhook
+URL. You can deploy a separate Worker from the release branch with
+`npx wrangler deploy --name tawel-site-paystack-test`. Test orders are labelled
+`Paystack test` in the Tawel admin and excluded from analytics.
+
+Use Paystack's test payment details at checkout. Confirm the displayed USD amount,
+the return-page confirmation, and a `PAID` test order in admin. Make a second
+test payment and close the Paystack tab before returning to confirm that webhook
+delivery alone can mark it paid. Verify successful webhook delivery in Paystack.
+Then set the live Worker's secret to `sk_live_` and save the live webhook URL.
+[Paystack test payments](https://paystack.com/docs/payments/test-payments/)
+
+Run the local integration tests with `npm test`.
+
+---
+
 # DEPLOY.md — Landing Pages Deployment System
 
 ## Architecture Overview

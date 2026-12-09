@@ -64,9 +64,12 @@ create table if not exists orders (
   items jsonb not null default '[]',
   amount numeric not null,
   currency text not null default 'NGN',
+  paystack_mode text check (paystack_mode in ('test', 'live')),
   payment_status text not null default 'pending' check (payment_status in ('pending', 'paid', 'failed', 'cancelled')),
   created_at timestamptz not null default now()
 );
+
+alter table orders add column if not exists paystack_mode text check (paystack_mode in ('test', 'live'));
 
 -- Widen the status check for tables created before "cancelled" existed —
 -- harmless no-op if the table was just created above with it already.
@@ -127,15 +130,9 @@ create policy "guest_list readable by authenticated"
   to authenticated
   using (true);
 
--- Orders: checkout can create its own order, always starting pending — it
--- can never insert a row already marked paid. Only the webhook (using the
--- Supabase service role key, which bypasses RLS entirely) marks one paid.
--- The owner can read every order and, if needed, correct one by hand.
+-- The Worker creates and reconciles Paystack orders. Owners can read orders
+-- and correct orders created before the Worker-owned checkout.
 drop policy if exists "orders insertable by anyone" on orders;
-create policy "orders insertable by anyone"
-  on orders for insert
-  to anon, authenticated
-  with check (payment_status = 'pending');
 
 drop policy if exists "orders readable by authenticated" on orders;
 create policy "orders readable by authenticated"
@@ -147,8 +144,8 @@ drop policy if exists "orders writable by authenticated" on orders;
 create policy "orders writable by authenticated"
   on orders for update
   to authenticated
-  using (true)
-  with check (true);
+  using (paystack_mode is null)
+  with check (paystack_mode is null);
 
 -- Vault gallery: anyone can view it, only the owner can add/rename/remove photos.
 drop policy if exists "vault_images readable by anyone" on vault_images;

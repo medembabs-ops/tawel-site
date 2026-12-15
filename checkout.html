@@ -2,76 +2,58 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <style>body{visibility:hidden}</style>
 <title>Checkout — Tawel Style</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="assets/tailwind-config.js"></script>
-<link rel="stylesheet" href="assets/style.css" />
+<link rel="icon" type="image/png" href="assets/img/cursor/star-64.png" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" crossorigin />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Inter:wght@400;500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'" />
+<script defer src="https://cdn.tailwindcss.com"></script>
+<script defer src="assets/tailwind-config.js"></script>
+<link rel="preload" as="image" href="brand_assets/wordmark-bordeaux-1600.webp" />
+<link rel="stylesheet" href="assets/house.css" />
 </head>
-<body class="bg-ivory text-ink font-body">
+<body>
 
-<main class="pt-32 pb-28 px-6 md:px-10 min-h-[60vh]">
-  <div class="max-w-5xl mx-auto">
+<div id="loader" role="status" aria-label="Loading Tawel Style">
+  <div class="loader-field"></div>
+  <div class="loader-mark"><img class="wordmark" src="brand_assets/wordmark-bordeaux-1600.webp" alt="" /><span class="nib"><img src="assets/img/cursor/star-64.png" alt="" /></span></div>
+</div>
 
-    <div id="checkout-view">
-      <p class="label text-[11px] text-bordeaux mb-4">Checkout</p>
-      <h1 class="font-display text-[32px] md:text-[40px] leading-tight mb-4">Shipping Details</h1>
-      <p class="text-[13px] text-ink/60 max-w-[52ch] mb-12">
-        Your order is saved, then you'll be taken to Paystack to complete payment securely.
-      </p>
+<main class="page min-h-[72vh]">
+  <div class="px-[var(--gutter)] pt-[clamp(48px,7vw,112px)] grid min-[900px]:grid-cols-[1.4fr_1fr] gap-x-[8vw] gap-y-16 items-start">
 
-      <div class="grid md:grid-cols-[1.3fr_1fr] gap-16">
-        <form id="checkout-form" class="space-y-6">
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="label text-[10px] text-ink/60 block mb-2" for="first-name">First name</label>
-              <input required id="first-name" name="first-name" type="text" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-            </div>
-            <div>
-              <label class="label text-[10px] text-ink/60 block mb-2" for="last-name">Last name</label>
-              <input required id="last-name" name="last-name" type="text" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-            </div>
-          </div>
-          <div>
-            <label class="label text-[10px] text-ink/60 block mb-2" for="email">Email</label>
-            <input required id="email" name="email" type="email" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-          </div>
-          <div>
-            <label class="label text-[10px] text-ink/60 block mb-2" for="address">Address</label>
-            <input required id="address" name="address" type="text" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-          </div>
-          <div class="grid grid-cols-3 gap-4">
-            <div>
-              <label class="label text-[10px] text-ink/60 block mb-2" for="city">City</label>
-              <input required id="city" name="city" type="text" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-            </div>
-            <div>
-              <label class="label text-[10px] text-ink/60 block mb-2" for="postcode">Postcode</label>
-              <input required id="postcode" name="postcode" type="text" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-            </div>
-            <div>
-              <label class="label text-[10px] text-ink/60 block mb-2" for="country">Country</label>
-              <input required id="country" name="country" type="text" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-            </div>
-          </div>
+    <div>
+      <h1 class="display display-lg mb-5">Checkout</h1>
+      <p class="prose-house mb-12">You'll complete your payment securely on Paystack in US dollars.</p>
 
-          <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors w-full disabled:opacity-50">
-            Place order
-          </button>
-          <p id="checkout-error" class="hidden text-[13px] text-bordeaux"></p>
-        </form>
-
-        <div>
-          <p class="label text-[10px] text-ink/60 mb-4">Order summary</p>
-          <div id="summary-items" class="divide-y divide-blush border-y border-blush mb-6"></div>
-          <div class="flex justify-between text-[15px]">
-            <span class="text-ink/70">Total</span>
-            <span id="summary-total" class="font-medium"></span>
-          </div>
+      <form id="checkout-form" class="grid gap-8 max-w-[640px]">
+        <div class="grid sm:grid-cols-2 gap-8">
+          <label class="field"><span>First name</span><input required id="first-name" name="first-name" type="text" autocomplete="given-name" /></label>
+          <label class="field"><span>Last name</span><input required id="last-name" name="last-name" type="text" autocomplete="family-name" /></label>
         </div>
-      </div>
+        <label class="field"><span>Email</span><input required id="email" name="email" type="email" autocomplete="email" /></label>
+        <label class="field"><span>Address</span><input required id="address" name="address" type="text" autocomplete="street-address" /></label>
+        <div class="grid sm:grid-cols-3 gap-8">
+          <label class="field"><span>City</span><input required id="city" name="city" type="text" autocomplete="address-level2" /></label>
+          <label class="field"><span>Postcode</span><input required id="postcode" name="postcode" type="text" autocomplete="postal-code" /></label>
+          <label class="field"><span>Country</span><input required id="country" name="country" type="text" autocomplete="country-name" /></label>
+        </div>
+        <div>
+          <button type="submit" class="btn caps w-full mt-2">Place order</button>
+          <p id="checkout-error" role="alert" class="hidden text-[14px] text-bordeaux mt-4"></p>
+        </div>
+      </form>
     </div>
+
+    <aside class="bg-ivory p-7 md:p-9 min-[900px]:sticky min-[900px]:top-[calc(var(--header-h)+32px)]">
+      <div class="flex items-baseline justify-between"><h2 class="caps">Your order</h2><a href="cart.html" class="link text-[13px]">Edit bag</a></div>
+      <div id="summary-items"></div>
+      <div class="flex justify-between text-[16px] pt-5 border-t border-[#CFC5C2]"><span>Total</span><span id="summary-total" class="tabular-nums"></span></div>
+    </aside>
 
   </div>
 </main>
@@ -84,112 +66,91 @@
 <script src="assets/site-content.js"></script>
 <script src="assets/main.js"></script>
 <script>
-  renderFooter();
-  renderIconDock();
-  renderHeaderDivider();
-
-  (async () => {
-    if (await isSiteLocked()) {
-      await renderLockScreen();
-      document.body.style.visibility = 'visible';
-      return;
-    }
-
+  bootPage(async () => {
     await loadProducts();
 
-    const lines = cartLines();
-    if (lines.length === 0) {
-      location.href = 'cart.html';
+    let lines;
+    let expectedTotal;
+    function renderSummary() {
+      lines = cartLines();
+      expectedTotal = lines.reduce((sum, line) => sum + Math.round(line.product.price * 100) * line.qty, 0);
+      document.getElementById('summary-items').innerHTML = lines.map((line) => {
+        const { piece, tone } = splitName(line.product);
+        return `
+        <div class="bag-line !grid-cols-[72px_1fr]">
+          ${productPicture(line.product, '140px')}
+          <div class="flex justify-between gap-4 text-[14px] leading-[1.55]">
+            <div>${esc(piece)}<p class="soft">${[tone, `Size ${line.size}`, `Quantity ${line.qty}`].filter(Boolean).map(esc).join('<br>')}</p></div>
+            <span class="tabular-nums">${formatPrice(line.product.price * line.qty)}</span>
+          </div>
+        </div>`;
+      }).join('');
+      document.getElementById('summary-total').textContent = formatPrice(expectedTotal / 100) + ' USD';
+      if (lines.length === 0) location.replace('cart.html');
     }
+    renderSummary();
+    if (lines.length === 0) return new Promise(() => {}); // keep the loader up until the browser leaves
 
-    const summaryItems = document.getElementById('summary-items');
-    lines.forEach((line) => {
-      summaryItems.insertAdjacentHTML('beforeend', `
-        <div class="flex justify-between py-3 text-[13px]">
-          <span class="text-ink/70">${line.product.name} · ${line.size} × ${line.qty}</span>
-          <span>${formatPrice(line.product.price * line.qty)}</span>
-        </div>
-      `);
+    // The bag can be edited from the header here too; charge what it now holds.
+    document.getElementById('bag').addEventListener('close', renderSummary);
+
+    const form = document.getElementById('checkout-form');
+    const button = form.querySelector('button[type="submit"]');
+    const resetButton = () => {
+      button.disabled = false;
+      button.textContent = 'Place order';
+    };
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) resetButton();
     });
-    document.getElementById('summary-total').textContent = formatPrice(cartSubtotal());
 
-    document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-
-      const submitBtn = e.target.querySelector('button[type="submit"]');
+      if (button.disabled) return;
       const errorEl = document.getElementById('checkout-error');
       errorEl.classList.add('hidden');
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Placing order…';
+      button.disabled = true;
+      button.textContent = 'Opening Paystack…';
 
-      const firstName = document.getElementById('first-name').value.trim();
-      const lastName = document.getElementById('last-name').value.trim();
-      const email = document.getElementById('email').value.trim();
-      const reference = `TS-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const amount = cartSubtotal();
-
-      const order = {
-        reference,
-        customer_name: `${firstName} ${lastName}`.trim(),
-        customer_email: email,
-        shipping_address: {
-          address: document.getElementById('address').value.trim(),
-          city: document.getElementById('city').value.trim(),
-          postcode: document.getElementById('postcode').value.trim(),
-          country: document.getElementById('country').value.trim(),
-        },
-        items: lines.map((line) => ({
-          id: line.product.id,
-          name: line.product.name,
-          size: line.size,
-          qty: line.qty,
-          price: line.product.price,
-        })),
-        amount,
-        payment_status: 'pending',
-      };
-
-      const resetButton = () => {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Place order';
-      };
-
-      const { error: insertError } = await supabaseClient.from('orders').insert(order);
-      if (insertError) {
-        errorEl.textContent = 'Could not save your order — please try again.';
-        errorEl.classList.remove('hidden');
-        resetButton();
-        return;
-      }
-
-      let initRes;
+      const fields = new FormData(form);
+      const items = lines.map(line => ({ id: line.product.id, size: line.size, qty: line.qty }));
+      let redirecting = false;
       try {
-        initRes = await fetch('/api/paystack/initialize', {
+        const response = await fetch('/api/paystack/initialize', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reference, email, amount }),
+          body: JSON.stringify({
+            customer_name: `${fields.get('first-name')} ${fields.get('last-name')}`,
+            customer_email: fields.get('email'),
+            shipping_address: Object.fromEntries(
+              ['address', 'city', 'postcode', 'country'].map(key => [key, fields.get(key)]),
+            ),
+            items,
+            expected_total: expectedTotal,
+          }),
         });
+        const payment = await response.json().catch(() => null);
+        if (!response.ok || !payment?.authorization_url) {
+          errorEl.textContent = payment?.error || 'Could not start payment. Please try again.';
+          errorEl.classList.remove('hidden');
+          return;
+        }
+
+        try {
+          sessionStorage.setItem('tawel_payment_' + payment.reference, JSON.stringify(items));
+        } catch {
+          // Checkout still works with browser storage disabled.
+        }
+        location.assign(payment.authorization_url);
+        redirecting = true;
       } catch {
-        errorEl.textContent = 'Could not reach the payment service — please try again.';
+        errorEl.textContent = 'Could not reach the payment service. Please try again.';
         errorEl.classList.remove('hidden');
-        resetButton();
-        return;
+      } finally {
+        if (!redirecting) resetButton();
       }
-
-      const initData = await initRes.json();
-
-      if (!initRes.ok || !initData.authorization_url) {
-        errorEl.textContent = initData.error || 'Payments are not connected yet — please check back soon. Your order has been saved.';
-        errorEl.classList.remove('hidden');
-        resetButton();
-        return;
-      }
-
-      saveCart([]);
-      window.location.href = initData.authorization_url;
     });
-    document.body.style.visibility = 'visible';
-  })();
+  });
 </script>
 </body>
 </html>

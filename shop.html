@@ -2,32 +2,47 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <style>body{visibility:hidden}</style>
-<title>Shop — Tawel Style</title>
-<meta name="description" content="The full Tawel Style collection: outerwear, dresses, tailoring and accessories." />
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="assets/tailwind-config.js"></script>
-<link rel="stylesheet" href="assets/style.css" />
+<title>The Collection — Tawel Style</title>
+<meta name="description" content="The full Tawel Style collection: Well Beloved rugby polos and Wordmark tanks." />
+<link rel="icon" type="image/png" href="assets/img/cursor/star-64.png" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" crossorigin />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Inter:wght@400;500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'" />
+<script defer src="https://cdn.tailwindcss.com"></script>
+<script defer src="assets/tailwind-config.js"></script>
+<link rel="preload" as="image" href="brand_assets/wordmark-bordeaux-1600.webp" />
+<link rel="stylesheet" href="assets/house.css" />
+<script>
+  // The full opening plays when the site is first opened (or reloaded), not on
+  // every click through it. See openSite() in assets/main.js.
+  try {
+    var nav = performance.getEntriesByType('navigation')[0];
+    if (!sessionStorage.getItem('tawel_opened') || (nav && nav.type === 'reload')) document.documentElement.classList.add('intro');
+  } catch (e) {}
+</script>
 </head>
-<body class="bg-ivory text-ink font-body">
+<body>
 
-<main class="pt-32 pb-28 px-6 md:px-10">
-  <div class="max-w-7xl mx-auto">
+<div id="loader" role="status" aria-label="Loading Tawel Style">
+  <div class="loader-field"></div>
+  <div class="loader-mark"><img class="wordmark" src="brand_assets/wordmark-bordeaux-1600.webp" alt="" /><span class="nib"><img src="assets/img/cursor/star-64.png" alt="" /></span></div>
+</div>
 
-    <div class="mb-12 max-w-xl">
-      <p class="label text-[11px] text-bordeaux mb-4">Shop</p>
-      <h1 class="font-display text-[34px] md:text-[44px] leading-tight">The Collection</h1>
-    </div>
+<main class="page">
+  <div class="shop-head">
+    <h1 id="shop-title" class="display display-lg">The Collection</h1>
+    <nav id="category-tabs" class="filters caps" aria-label="Categories"></nav>
+  </div>
 
-    <div id="category-tabs" class="flex flex-wrap gap-x-8 gap-y-3 border-b border-blush pb-5 mb-12"></div>
+  <div id="product-grid" class="pieces"></div>
 
-    <div id="product-grid" class="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-14"></div>
-
-    <p id="empty-state" class="hidden text-[14px] text-ink/60 py-16 text-center">
-      Nothing here yet in this category. <a href="shop.html" class="underline-grow text-bordeaux">View all pieces</a>.
-    </p>
-
+  <div id="empty-state" class="hidden px-[var(--gutter)] py-16">
+    <p class="prose-house mb-5">No pieces match. Try another word, or see everything.</p>
+    <a href="shop.html" class="link caps">View all pieces</a>
   </div>
 </main>
 
@@ -39,60 +54,33 @@
 <script src="assets/site-content.js"></script>
 <script src="assets/main.js"></script>
 <script>
-  renderFooter();
-  renderIconDock();
-  renderHeaderDivider();
-
-  (async () => {
-    if (await isSiteLocked()) {
-      await renderLockScreen();
-      document.body.style.visibility = 'visible';
-      return;
-    }
-
+  bootPage(async () => {
     await loadProducts();
 
     const params = new URLSearchParams(location.search);
     const activeCategory = params.get('category') || 'All';
-    const searchTerm = (params.get('search') || '').trim().toLowerCase();
-    const categories = ['All', ...new Set(PRODUCTS.map((p) => p.category))];
+    const searchTerm = (params.get('search') || '').trim();
 
-    const tabs = document.getElementById('category-tabs');
-    categories.forEach((cat) => {
-      const isActive = cat === activeCategory;
-      const href = cat === 'All' ? 'shop.html' : `shop.html?category=${encodeURIComponent(cat)}`;
-      tabs.insertAdjacentHTML('beforeend', `
-        <a href="${href}" class="label text-[11px] pb-1 border-b ${isActive ? 'text-bordeaux border-bordeaux' : 'text-ink/60 border-transparent hover:text-bordeaux'} transition-colors">${cat}</a>
-      `);
-    });
+    document.getElementById('category-tabs').innerHTML = ['All', ...new Set(PRODUCTS.map((p) => p.category))]
+      .map((cat) => {
+        const href = cat === 'All' ? 'shop.html' : `shop.html?category=${encodeURIComponent(cat)}`;
+        return `<a href="${href}" ${cat === activeCategory && !searchTerm ? 'aria-current="page"' : ''}>${esc(cat)}</a>`;
+      })
+      .join('');
 
-    const grid = document.getElementById('product-grid');
-    let filtered = activeCategory === 'All' ? PRODUCTS : PRODUCTS.filter((p) => p.category === activeCategory);
+    let pieces = activeCategory === 'All' ? PRODUCTS : PRODUCTS.filter((p) => p.category === activeCategory);
     if (searchTerm) {
-      filtered = filtered.filter((p) => p.name.toLowerCase().includes(searchTerm) || p.description.toLowerCase().includes(searchTerm));
+      const term = searchTerm.toLowerCase();
+      pieces = pieces.filter((p) => `${p.name} ${p.description || ''}`.toLowerCase().includes(term));
     }
 
-    if (searchTerm) {
-      document.querySelector('h1').textContent = `Results for "${params.get('search')}"`;
-    }
+    const title = searchTerm ? `\u201c${searchTerm}\u201d` : activeCategory === 'All' ? 'The Collection' : activeCategory;
+    document.getElementById('shop-title').textContent = title;
+    if (title !== 'The Collection') document.title = `${title} — Tawel Style`;
 
-    if (filtered.length === 0) {
-      document.getElementById('empty-state').classList.remove('hidden');
-    }
-
-    filtered.forEach((p) => {
-      grid.insertAdjacentHTML('beforeend', `
-        <a href="product.html?id=${p.id}" class="group block">
-          ${mediaMarkup(p, 'aspect-[4/5] mb-4')}
-          <p class="label text-[10px] text-blush mb-1">${p.category}</p>
-          <p class="text-[14px] leading-snug mb-1 group-hover:text-bordeaux transition-colors">${p.name}</p>
-          <p class="text-[13px] text-ink/60">${formatPrice(p.price)}</p>
-        </a>
-      `);
-    });
-    initPlates();
-    document.body.style.visibility = 'visible';
-  })();
+    document.getElementById('product-grid').innerHTML = pieces.map(pieceMarkup).join('');
+    document.getElementById('empty-state').classList.toggle('hidden', pieces.length > 0);
+  });
 </script>
 </body>
 </html>

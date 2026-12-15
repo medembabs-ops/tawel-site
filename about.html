@@ -2,73 +2,62 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <style>body{visibility:hidden}</style>
-<title>About — Tawel Style</title>
-<meta name="description" content="The Tawel Style house: a single signature, a four-colour palette, and tailoring built around both." />
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="assets/tailwind-config.js"></script>
-<link rel="stylesheet" href="assets/style.css" />
+<title>The House — Tawel Style</title>
+<meta name="description" content="The Tawel Style house: one signature, three colours, and the pieces built around them." />
+<link rel="icon" type="image/png" href="assets/img/cursor/star-64.png" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" crossorigin />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Inter:wght@400;500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'" />
+<script defer src="https://cdn.tailwindcss.com"></script>
+<script defer src="assets/tailwind-config.js"></script>
+<link rel="preload" as="image" href="brand_assets/wordmark-bordeaux-1600.webp" />
+<link rel="stylesheet" href="assets/house.css" />
+<script>
+  // The full opening plays when the site is first opened (or reloaded), not on
+  // every click through it. See openSite() in assets/main.js.
+  try {
+    var nav = performance.getEntriesByType('navigation')[0];
+    if (!sessionStorage.getItem('tawel_opened') || (nav && nav.type === 'reload')) document.documentElement.classList.add('intro');
+  } catch (e) {}
+</script>
 </head>
-<body class="bg-ivory text-ink font-body">
+<body>
 
-<main>
+<div id="loader" role="status" aria-label="Loading Tawel Style">
+  <div class="loader-field"></div>
+  <div class="loader-mark"><img class="wordmark" src="brand_assets/wordmark-bordeaux-1600.webp" alt="" /><span class="nib"><img src="assets/img/cursor/star-64.png" alt="" /></span></div>
+</div>
 
-  <section class="pt-40 pb-20 px-6 md:px-10">
-    <div class="max-w-3xl mx-auto text-center">
-      <p class="label text-[11px] text-bordeaux mb-6">About</p>
-      <h1 class="font-display text-[36px] md:text-[48px] leading-tight" data-content-key="about.hero_headline">The house was built around a signature before it was built around a collection.</h1>
-    </div>
-  </section>
+<main class="page">
 
-  <section class="bg-white">
-    <div class="max-w-7xl mx-auto grid md:grid-cols-2">
-      <div class="plate aspect-[4/5] md:aspect-auto order-2 md:order-1" data-plate="c"></div>
-      <div class="flex flex-col justify-center px-8 md:px-16 py-20 order-1 md:order-2">
-        <p class="label text-[11px] text-bordeaux mb-5">Origin</p>
-        <p class="text-[15px] leading-[1.9] text-ink/80 max-w-[48ch]" data-content-key="about.origin_paragraph">
-          Tawel Style began with a single piece of handwriting — a name, written
-          once, in Bordeaux ink, and never redrawn. Everything the house makes
-          since has been an attempt to earn a place next to that mark: cut with
-          the same restraint, finished with the same patience.
-        </p>
-      </div>
-    </div>
-  </section>
+  <h1 class="display display-xl text-bordeaux max-w-[13em] px-[var(--gutter)] pt-[clamp(56px,8vw,128px)] pb-[clamp(56px,8vw,128px)]" data-content-key="about.hero_headline">This house was founded on a signature long before it was known for a collection.</h1>
 
-  <section class="px-6 md:px-10 py-24">
-    <div class="max-w-3xl mx-auto text-center">
-      <div class="w-10 h-px bg-blush mx-auto mb-10"></div>
-      <p class="font-display italic text-[24px] md:text-[30px] leading-[1.6]" data-content-key="about.pull_quote">
-        Three colours. One hand. No second script.
+  <section class="grid min-[900px]:grid-cols-[7fr_5fr]">
+    <div class="pic travel aspect-[4/5]" id="about-photo"></div>
+    <div class="flex items-end px-[var(--gutter)] min-[900px]:pl-[clamp(40px,6vw,112px)] pt-14 min-[900px]:pt-0">
+      <p class="prose-house text-[16px] leading-[1.8]" data-content-key="about.origin_paragraph">
+        Tawel Style began with a single piece of handwriting — a name, written
+        once, in Bordeaux ink, and never redrawn. Everything the house makes
+        since has been an attempt to earn a place next to that mark: cut with
+        the same restraint, finished with the same patience.
       </p>
-      <div class="w-10 h-px bg-blush mx-auto mt-10"></div>
     </div>
   </section>
 
-  <section class="bg-bordeaux text-ivory">
-    <div class="max-w-3xl mx-auto px-6 md:px-10 py-24 grid grid-cols-3 gap-10 text-center">
-      <div>
-        <div class="w-8 h-8 rounded-full mx-auto mb-4 border border-ivory/30" style="background:#E99F00"></div>
-        <p class="label text-[10px] mb-1">Gold</p>
-        <p class="text-[11px] text-blush">#E99F00</p>
-      </div>
-      <div>
-        <div class="w-8 h-8 rounded-full bg-bordeaux-dark border border-ivory/30 mx-auto mb-4" style="background:#63010F"></div>
-        <p class="label text-[10px] mb-1">Maroon</p>
-        <p class="text-[11px] text-blush">#63010F</p>
-      </div>
-      <div>
-        <div class="w-8 h-8 rounded-full mx-auto mb-4 border border-ivory/30" style="background:#009B77"></div>
-        <p class="label text-[10px] mb-1">Emerald</p>
-        <p class="text-[11px] text-blush">#009B77</p>
-      </div>
+  <section class="pt-[var(--section)]">
+    <h2 class="display display-lg rise max-w-[11em] px-[var(--gutter)] pb-[clamp(48px,6vw,96px)]" data-content-key="about.pull_quote">Three Colours. One Signature. No Second Script.</h2>
+    <div class="colour-bands">
+    <div class="colour-band display display-xl bg-bordeaux text-white">Maroon</div>
+    <div class="colour-band display display-xl bg-gold text-ink">Gold</div>
+    <div class="colour-band display display-xl bg-emerald text-white">Emerald</div>
     </div>
   </section>
 
-  <section class="px-6 md:px-10 py-24 text-center">
-    <a href="shop.html" class="label text-[11px] bg-ink text-ivory px-8 py-4 inline-block hover:bg-bordeaux transition-colors">Shop the collection</a>
-  </section>
+  <div class="px-[var(--gutter)] pt-[var(--section)]"><a href="shop.html" class="btn caps">Shop the collection</a></div>
 
 </main>
 
@@ -80,30 +69,10 @@
 <script src="assets/site-content.js"></script>
 <script src="assets/main.js"></script>
 <script>
-  renderFooter();
-  initPlates();
-  renderIconDock();
-  renderHeaderDivider();
-
-  (async () => {
-    if (await isSiteLocked()) {
-      await renderLockScreen();
-      document.body.style.visibility = 'visible';
-      return;
-    }
-    await loadSiteContent();
-    applySiteContent();
-
-    const aboutPhoto = SITE_CONTENT['images.about_photo'];
-    if (aboutPhoto) {
-      const plateEl = document.querySelector('[data-plate="c"]');
-      if (plateEl) {
-        plateEl.outerHTML = `<div class="media-photo aspect-[4/5] md:aspect-auto order-2 md:order-1"><img src="${aboutPhoto}" alt="Tawel Style" loading="lazy" /></div>`;
-      }
-    }
-
-    document.body.style.visibility = 'visible';
-  })();
+  bootPage(() => {
+    const photo = SITE_CONTENT['images.about_photo'] || 'assets/img/lifestyle/well-beloved-seated.jpg';
+    document.getElementById('about-photo').innerHTML = picture(photo, 'A Tawel Style polo, worn', '(min-width: 900px) 58vw, 100vw');
+  });
 </script>
 </body>
 </html>

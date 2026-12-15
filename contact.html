@@ -2,55 +2,64 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <style>body{visibility:hidden}</style>
-<title>Contact — Tawel Style</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="assets/tailwind-config.js"></script>
-<link rel="stylesheet" href="assets/style.css" />
+<title>Client Care — Tawel Style</title>
+<meta name="description" content="Write to Tawel Style about orders, fit or press." />
+<link rel="icon" type="image/png" href="assets/img/cursor/star-64.png" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" crossorigin />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Inter:wght@400;500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'" />
+<script defer src="https://cdn.tailwindcss.com"></script>
+<script defer src="assets/tailwind-config.js"></script>
+<link rel="preload" as="image" href="brand_assets/wordmark-bordeaux-1600.webp" />
+<link rel="stylesheet" href="assets/house.css" />
+<script>
+  // The full opening plays when the site is first opened (or reloaded), not on
+  // every click through it. See openSite() in assets/main.js.
+  try {
+    var nav = performance.getEntriesByType('navigation')[0];
+    if (!sessionStorage.getItem('tawel_opened') || (nav && nav.type === 'reload')) document.documentElement.classList.add('intro');
+  } catch (e) {}
+</script>
 </head>
-<body class="bg-ivory text-ink font-body">
+<body>
 
-<main class="pt-40 pb-28 px-6 md:px-10 min-h-[60vh]">
-  <div class="max-w-5xl mx-auto grid md:grid-cols-2 gap-16">
+<div id="loader" role="status" aria-label="Loading Tawel Style">
+  <div class="loader-field"></div>
+  <div class="loader-mark"><img class="wordmark" src="brand_assets/wordmark-bordeaux-1600.webp" alt="" /><span class="nib"><img src="assets/img/cursor/star-64.png" alt="" /></span></div>
+</div>
+
+<main class="page min-h-[72vh]">
+  <div class="px-[var(--gutter)] pt-[clamp(48px,7vw,112px)] grid min-[900px]:grid-cols-2 gap-x-[8vw] gap-y-16">
 
     <div>
-      <p class="label text-[11px] text-bordeaux mb-5">Contact</p>
-      <h1 class="font-display text-[32px] md:text-[40px] leading-tight mb-8">Client Care</h1>
-      <p class="text-[15px] leading-[1.8] text-ink/80 max-w-[46ch] mb-10" data-content-key="contact.intro_paragraph">
+      <h1 class="display display-lg mb-8">Client Care</h1>
+      <p class="prose-house mb-12" data-content-key="contact.intro_paragraph">
         For orders, fit questions, or press enquiries, write to us directly.
         We reply within two working days.
       </p>
-
-      <dl class="space-y-6 text-[14px]">
+      <dl class="grid gap-8">
         <div>
-          <dt class="label text-[10px] text-ink/50 mb-1">Email</dt>
-          <dd><a href="mailto:hello@tawelstyle.com" id="contact-email-link" class="underline-grow hover:text-bordeaux transition-colors" data-content-key="contact.email">hello@tawelstyle.com</a></dd>
+          <dt class="caps mb-1">Email</dt>
+          <dd><a href="mailto:hello@tawelstyle.com" id="contact-email-link" class="link" data-content-key="contact.email">hello@tawelstyle.com</a></dd>
         </div>
-        <div>
-          <dt class="label text-[10px] text-ink/50 mb-1">Shipping &amp; returns</dt>
-          <dd class="text-ink/70" data-content-key="contact.shipping_note">Complimentary returns within 14 days of delivery.</dd>
+        <div id="shipping" class="scroll-mt-32">
+          <dt class="caps mb-1">Shipping and returns</dt>
+          <dd class="prose-house" data-content-key="contact.shipping_note">Complimentary returns within 14 days of delivery.</dd>
         </div>
       </dl>
     </div>
 
-    <form id="contact-form" class="space-y-6">
+    <form id="contact-form" class="grid gap-8 content-start min-[900px]:pt-4">
+      <label class="field"><span>Name</span><input required id="c-name" type="text" autocomplete="name" /></label>
+      <label class="field"><span>Message</span><textarea required id="c-message" rows="6"></textarea></label>
       <div>
-        <label class="label text-[10px] text-ink/60 block mb-2" for="c-name">Name</label>
-        <input required id="c-name" type="text" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
+        <button type="submit" class="btn caps w-full sm:w-auto">Write the email</button>
+        <p id="contact-note" class="soft text-[13px] mt-4" role="status">This opens your email app with the message ready to send.</p>
       </div>
-      <div>
-        <label class="label text-[10px] text-ink/60 block mb-2" for="c-email">Email</label>
-        <input required id="c-email" type="email" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-      </div>
-      <div>
-        <label class="label text-[10px] text-ink/60 block mb-2" for="c-message">Message</label>
-        <textarea required id="c-message" rows="5" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white"></textarea>
-      </div>
-      <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors w-full md:w-auto">
-        Send message
-      </button>
-      <p id="contact-sent" class="hidden text-[13px] text-bordeaux">Message recorded locally — this form isn't yet connected to an inbox.</p>
     </form>
 
   </div>
@@ -64,25 +73,17 @@
 <script src="assets/site-content.js"></script>
 <script src="assets/main.js"></script>
 <script>
-  renderFooter();
-  renderIconDock();
-  renderHeaderDivider();
+  bootPage();
 
-  (async () => {
-    if (await isSiteLocked()) {
-      await renderLockScreen();
-      document.body.style.visibility = 'visible';
-      return;
-    }
-    await loadSiteContent();
-    applySiteContent();
-    document.body.style.visibility = 'visible';
-  })();
-
+  // There's no inbox behind this form, so it hands the message to the
+  // visitor's own email app, addressed to the house.
   document.getElementById('contact-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    document.getElementById('contact-sent').classList.remove('hidden');
-    e.target.reset();
+    const address = document.getElementById('contact-email-link').textContent.trim();
+    const name = document.getElementById('c-name').value.trim();
+    const message = document.getElementById('c-message').value.trim();
+    location.href = `mailto:${address}?subject=${encodeURIComponent(`Enquiry from ${name}`)}&body=${encodeURIComponent(`${message}\n\n${name}`)}`;
+    document.getElementById('contact-note').textContent = `If your email app didn't open, write to ${address}.`;
   });
 </script>
 </body>

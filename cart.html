@@ -2,39 +2,47 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <style>body{visibility:hidden}</style>
-<title>Your Cart — Tawel Style</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="assets/tailwind-config.js"></script>
-<link rel="stylesheet" href="assets/style.css" />
+<title>Your Bag — Tawel Style</title>
+<link rel="icon" type="image/png" href="assets/img/cursor/star-64.png" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" crossorigin />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Inter:wght@400;500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'" />
+<script defer src="https://cdn.tailwindcss.com"></script>
+<script defer src="assets/tailwind-config.js"></script>
+<link rel="preload" as="image" href="brand_assets/wordmark-bordeaux-1600.webp" />
+<link rel="stylesheet" href="assets/house.css" />
 </head>
-<body class="bg-ivory text-ink font-body">
+<body>
 
-<main class="pt-32 pb-28 px-6 md:px-10 min-h-[60vh]">
-  <div class="max-w-4xl mx-auto">
-    <div class="flex items-end justify-between gap-6 mb-12">
-      <div>
-        <p class="label text-[11px] text-bordeaux mb-4">Cart</p>
-        <h1 class="font-display text-[32px] md:text-[40px] leading-tight">Your Selection</h1>
-      </div>
-      <button id="clear-cart-btn" type="button" class="hidden label text-[11px] text-ink/50 underline-grow hover:text-bordeaux transition-colors flex-shrink-0 mb-1">Clear cart</button>
+<div id="loader" role="status" aria-label="Loading Tawel Style">
+  <div class="loader-field"></div>
+  <div class="loader-mark"><img class="wordmark" src="brand_assets/wordmark-bordeaux-1600.webp" alt="" /><span class="nib"><img src="assets/img/cursor/star-64.png" alt="" /></span></div>
+</div>
+
+<main class="page min-h-[72vh]">
+  <div class="px-[var(--gutter)] pt-[clamp(48px,7vw,112px)]">
+    <div class="flex items-end justify-between gap-6 mb-10">
+      <h1 class="display display-lg">Your bag</h1>
+      <button id="clear-cart-btn" type="button" class="hidden link text-[14px]">Clear bag</button>
     </div>
 
-    <div id="cart-items" class="divide-y divide-blush border-y border-blush"></div>
-
-    <div id="cart-empty" class="hidden py-20 text-center">
-      <p class="text-[15px] text-ink/70 mb-6">Your cart is empty.</p>
-      <a href="shop.html" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 inline-block hover:bg-bordeaux-dark transition-colors">Shop the collection</a>
+    <div id="cart-empty" class="hidden pt-2 pb-16">
+      <p class="prose-house mb-8">Nothing here yet.</p>
+      <a href="shop.html" class="btn caps">Shop the collection</a>
     </div>
 
-    <div id="cart-summary" class="hidden flex flex-col items-end mt-10 gap-6">
-      <div class="flex justify-between w-full max-w-xs text-[15px]">
-        <span class="text-ink/70">Subtotal</span>
-        <span id="subtotal-value" class="font-medium"></span>
-      </div>
-      <p class="text-[12px] text-ink/50 max-w-xs text-right">Shipping and taxes calculated at checkout.</p>
-      <a href="checkout.html" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors">Proceed to checkout</a>
+    <div id="cart-full" class="hidden grid min-[900px]:grid-cols-[1.7fr_1fr] gap-x-[8vw] gap-y-10 items-start">
+      <div id="cart-items" class="cart-lines border-t border-[var(--rule)]"></div>
+      <aside class="min-[900px]:sticky min-[900px]:top-[calc(var(--header-h)+32px)] bg-ivory p-7 md:p-9">
+        <div class="flex justify-between mb-1 text-[16px]"><span>Subtotal</span><span id="subtotal-value" class="tabular-nums"></span></div>
+        <p class="soft text-[13px] mb-7">Shipping and taxes calculated at checkout.</p>
+        <a href="checkout.html" class="btn caps w-full">Checkout</a>
+        <p class="text-[13px] mt-5" data-content-key="contact.shipping_note">Complimentary returns within 14 days of delivery.</p>
+      </aside>
     </div>
   </div>
 </main>
@@ -47,90 +55,31 @@
 <script src="assets/site-content.js"></script>
 <script src="assets/main.js"></script>
 <script>
-  renderFooter();
-  renderIconDock();
-  renderHeaderDivider();
-
-  const clearCartBtn = document.getElementById('clear-cart-btn');
+  const items = document.getElementById('cart-items');
+  const clearBtn = document.getElementById('clear-cart-btn');
 
   function renderCart() {
     const lines = cartLines();
-    const itemsWrap = document.getElementById('cart-items');
-    const empty = document.getElementById('cart-empty');
-    const summary = document.getElementById('cart-summary');
-    itemsWrap.innerHTML = '';
-
-    if (lines.length === 0) {
-      empty.classList.remove('hidden');
-      summary.classList.add('hidden');
-      itemsWrap.classList.add('hidden');
-      clearCartBtn.classList.add('hidden');
-      return;
-    }
-
-    itemsWrap.classList.remove('hidden');
-    empty.classList.add('hidden');
-    summary.classList.remove('hidden');
-    clearCartBtn.classList.remove('hidden');
-
-    lines.forEach((line) => {
-      itemsWrap.insertAdjacentHTML('beforeend', `
-        <div class="flex gap-6 py-8">
-          <a href="product.html?id=${line.product.id}" class="block flex-shrink-0">${mediaMarkup(line.product, 'w-24 h-28')}</a>
-          <div class="flex-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <a href="product.html?id=${line.product.id}" class="text-[15px] hover:text-bordeaux transition-colors">${line.product.name}</a>
-              <p class="text-[13px] text-ink/60 mt-1">Size ${line.size}</p>
-              <p class="text-[13px] text-ink/60">${formatPrice(line.product.price)}</p>
-            </div>
-            <div class="flex items-center gap-4">
-              <div class="flex items-center gap-3">
-                <button data-action="decrease" data-index="${line.index}" class="w-7 h-7 border border-blush hover:border-bordeaux transition-colors text-[13px]" aria-label="Decrease quantity">–</button>
-                <span class="w-5 text-center text-[13px]">${line.qty}</span>
-                <button data-action="increase" data-index="${line.index}" class="w-7 h-7 border border-blush hover:border-bordeaux transition-colors text-[13px]" aria-label="Increase quantity">+</button>
-              </div>
-              <button data-action="remove" data-index="${line.index}" class="label text-[10px] text-ink/50 hover:text-bordeaux transition-colors">Remove</button>
-            </div>
-          </div>
-        </div>
-      `);
-    });
-
+    document.getElementById('cart-empty').classList.toggle('hidden', lines.length > 0);
+    document.getElementById('cart-full').classList.toggle('hidden', lines.length === 0);
+    clearBtn.classList.toggle('hidden', lines.length === 0);
+    items.innerHTML = lines.map((line) => `<div class="bag-line">${bagLineMarkup(line)}</div>`).join('');
     document.getElementById('subtotal-value').textContent = formatPrice(cartSubtotal());
-
-    itemsWrap.querySelectorAll('button[data-action]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const index = Number(btn.getAttribute('data-index'));
-        const action = btn.getAttribute('data-action');
-        const cart = getCart();
-        if (action === 'remove') {
-          removeFromCart(index);
-        } else if (action === 'increase') {
-          updateQty(index, cart[index].qty + 1);
-        } else if (action === 'decrease') {
-          updateQty(index, cart[index].qty - 1);
-        }
-        renderCart();
-      });
-    });
   }
 
-  clearCartBtn.addEventListener('click', () => {
-    if (!confirm('Remove everything from your cart?')) return;
+  bindBagControls(items, renderCart);
+  clearBtn.addEventListener('click', () => {
+    if (!confirm('Remove everything from your bag?')) return;
     clearCart();
     renderCart();
   });
 
-  (async () => {
-    if (await isSiteLocked()) {
-      await renderLockScreen();
-      document.body.style.visibility = 'visible';
-      return;
-    }
+  bootPage(async () => {
     await loadProducts();
     renderCart();
-    document.body.style.visibility = 'visible';
-  })();
+    // The bag drawer can change the cart from this page too.
+    document.getElementById('bag').addEventListener('close', renderCart);
+  });
 </script>
 </body>
 </html>

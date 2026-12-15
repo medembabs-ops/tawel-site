@@ -64,15 +64,84 @@ create table if not exists orders (
   items jsonb not null default '[]',
   amount numeric not null,
   currency text not null default 'NGN',
+  paystack_mode text check (paystack_mode in ('test', 'live')),
   payment_status text not null default 'pending' check (payment_status in ('pending', 'paid', 'failed', 'cancelled')),
   created_at timestamptz not null default now()
 );
+
+alter table orders add column if not exists paystack_mode text check (paystack_mode in ('test', 'live'));
 
 -- Widen the status check for tables created before "cancelled" existed —
 -- harmless no-op if the table was just created above with it already.
 alter table orders drop constraint if exists orders_payment_status_check;
 alter table orders add constraint orders_payment_status_check
   check (payment_status in ('pending', 'paid', 'failed', 'cancelled'));
+
+-- Pieces a paid order took beyond the stock left, as [{"name", "qty"}].
+-- NULL means the order was covered. Shown to the owner in the admin.
+alter table orders add column if not exists oversold jsonb;
+
+-- ============================================================
+-- Functions
+-- ============================================================
+
+-- Marks an order paid and lowers stock for its items, once per order. The
+-- Worker calls this for both the customer return and the Paystack webhook. A
+-- concurrent call waits on the order row, then finds it already paid.
+create or replace function public.mark_order_paid(order_reference text)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  paid_items jsonb;
+  item record;
+  product record;
+  shortages jsonb := '[]';
+begin
+  update public.orders
+    set payment_status = 'paid'
+    where reference = order_reference and payment_status <> 'paid'
+    returning items into paid_items;
+  if not found then
+    return;
+  end if;
+
+  -- One row per product, as an order can hold several sizes of it. The fixed
+  -- order stops two orders that share products from deadlocking.
+  for item in
+    select entry ->> 'id' as id, sum((entry ->> 'qty')::integer)::integer as qty
+    from jsonb_array_elements(paid_items) as entry
+    group by 1
+    order by 1
+  loop
+    select name, greatest(stock, 0) as available into product
+      from public.products
+      where id = item.id and stock is not null
+      for update;
+    -- Untracked, or deleted since checkout.
+    continue when not found;
+
+    update public.products
+      set stock = greatest(product.available - item.qty, 0)
+      where id = item.id;
+    if item.qty > product.available then
+      shortages := shortages
+        || jsonb_build_object('name', product.name, 'qty', item.qty - product.available);
+    end if;
+  end loop;
+
+  -- The customer has paid, so a shortage is recorded and never blocks the order.
+  if shortages <> '[]' then
+    update public.orders set oversold = shortages where reference = order_reference;
+  end if;
+end
+$$;
+
+-- Supabase grants new functions to the browser roles by default.
+revoke execute on function public.mark_order_paid(text) from public, anon, authenticated;
+grant execute on function public.mark_order_paid(text) to service_role;
 
 -- ============================================================
 -- Row Level Security
@@ -127,15 +196,9 @@ create policy "guest_list readable by authenticated"
   to authenticated
   using (true);
 
--- Orders: checkout can create its own order, always starting pending — it
--- can never insert a row already marked paid. Only the webhook (using the
--- Supabase service role key, which bypasses RLS entirely) marks one paid.
--- The owner can read every order and, if needed, correct one by hand.
+-- The Worker creates and reconciles Paystack orders. Owners can read orders
+-- and correct orders created before the Worker-owned checkout.
 drop policy if exists "orders insertable by anyone" on orders;
-create policy "orders insertable by anyone"
-  on orders for insert
-  to anon, authenticated
-  with check (payment_status = 'pending');
 
 drop policy if exists "orders readable by authenticated" on orders;
 create policy "orders readable by authenticated"
@@ -147,8 +210,8 @@ drop policy if exists "orders writable by authenticated" on orders;
 create policy "orders writable by authenticated"
   on orders for update
   to authenticated
-  using (true)
-  with check (true);
+  using (paystack_mode is null)
+  with check (paystack_mode is null);
 
 -- Vault gallery: anyone can view it, only the owner can add/rename/remove photos.
 drop policy if exists "vault_images readable by anyone" on vault_images;

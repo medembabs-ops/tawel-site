@@ -602,11 +602,11 @@ async function openSite() {
 // -------------------------------------------------------------------- Boot
 // Every storefront page runs through here: draw the chrome, stop at the lock
 // screen if the owner has locked the site, otherwise let the page render.
-async function bootPage(render) {
+async function bootPage(render, { evenIfLocked = false } = {}) {
   renderFooter();
   renderHeader();
   try {
-    if (await isSiteLocked()) {
+    if (!evenIfLocked && await isSiteLocked()) {
       await renderLockScreen();
       return;
     }

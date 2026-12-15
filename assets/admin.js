@@ -194,7 +194,7 @@ function countByDay(rows, days) {
 
 async function loadAnalytics() {
   const [ordersRes, guestListRes] = await Promise.all([
-    supabaseClient.from('orders').select('amount, payment_status, created_at'),
+    supabaseClient.from('orders').select('amount, currency, payment_status, paystack_mode, created_at'),
     supabaseClient.from('guest_list').select('email, created_at'),
   ]);
 
@@ -203,13 +203,14 @@ async function loadAnalytics() {
     return;
   }
 
-  const orders = ordersRes.data || [];
+  const orders = (ordersRes.data || []).filter(order => order.paystack_mode !== 'test');
   const guestList = guestListRes.data || [];
 
   const paidOrders = orders.filter((o) => o.payment_status === 'paid');
   const pendingOrders = orders.filter((o) => o.payment_status === 'pending');
   const cancelledOrders = orders.filter((o) => o.payment_status === 'cancelled');
-  const revenue = paidOrders.reduce((sum, o) => sum + Number(o.amount), 0);
+  const paidUsdOrders = paidOrders.filter(order => order.currency === 'USD');
+  const revenue = paidUsdOrders.reduce((sum, o) => sum + Number(o.amount), 0);
 
   const now = new Date();
   const weekAgo = new Date(now);
@@ -226,8 +227,8 @@ async function loadAnalytics() {
   // cancelled never actually became a sale.
   const ordersThisWeek = inRange(paidOrders, weekAgo);
   const ordersLastWeek = inRange(paidOrders, twoWeeksAgo, weekAgo);
-  const revenueThisWeek = inRange(paidOrders, weekAgo).reduce((s, o) => s + Number(o.amount), 0);
-  const revenueLastWeek = inRange(paidOrders, twoWeeksAgo, weekAgo).reduce((s, o) => s + Number(o.amount), 0);
+  const revenueThisWeek = inRange(paidUsdOrders, weekAgo).reduce((s, o) => s + Number(o.amount), 0);
+  const revenueLastWeek = inRange(paidUsdOrders, twoWeeksAgo, weekAgo).reduce((s, o) => s + Number(o.amount), 0);
   const signupsThisWeek = inRange(guestList, weekAgo);
   const signupsLastWeek = inRange(guestList, twoWeeksAgo, weekAgo);
   const pendingThisWeek = inRange(pendingOrders, weekAgo);
@@ -254,7 +255,7 @@ async function loadAnalytics() {
   // KPI row, each with a real week-over-week trend badge.
   const tiles = [
     statTileHtml('Orders (paid)', paidOrders.length, trendBadge(ordersThisWeek.length, ordersLastWeek.length, true)),
-    statTileHtml('Revenue (paid)', formatCurrency(revenue), trendBadge(revenueThisWeek, revenueLastWeek, true)),
+    statTileHtml('Revenue (USD)', formatCurrency(revenue), trendBadge(revenueThisWeek, revenueLastWeek, true)),
     statTileHtml('Guest list signups', guestList.length, trendBadge(signupsThisWeek.length, signupsLastWeek.length, true)),
     statTileHtml('Pending orders', pendingOrders.length, trendBadge(pendingThisWeek.length, pendingLastWeek.length, false)),
     statTileHtml('Cancelled orders', cancelledOrders.length, trendBadge(cancelledThisWeek.length, cancelledLastWeek.length, false)),
@@ -278,8 +279,8 @@ const ORDER_STATUS_BADGE = {
 
 function orderRowHtml(order) {
   const date = new Date(order.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  const isPending = order.payment_status === 'pending';
-  const action = isPending
+  const canEditManually = order.payment_status === 'pending' && !order.paystack_mode;
+  const action = canEditManually
     ? `
       <div class="flex gap-2 flex-shrink-0">
         <button type="button" data-action="sent" class="label text-[10px] bg-bordeaux text-ivory px-4 py-2 hover:bg-bordeaux-dark transition-colors">Sent</button>
@@ -292,9 +293,9 @@ function orderRowHtml(order) {
     <div class="admin-surface bg-white p-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6" data-order-id="${order.id}">
       <div class="flex-1 min-w-0">
         <p class="text-[13px] truncate">${escapeHtml(order.customer_name)} — <span class="text-ink/60">${escapeHtml(order.customer_email)}</span></p>
-        <p class="text-[11px] text-ink/50 mt-1">${escapeHtml(order.reference)} · ${date}</p>
+        <p class="text-[11px] text-ink/50 mt-1">${escapeHtml(order.reference)} · ${date}${order.paystack_mode === 'test' ? ' · Paystack test' : ''}</p>
       </div>
-      <p class="text-[14px] font-medium flex-shrink-0">${formatCurrency(order.amount)}</p>
+      <p class="text-[14px] font-medium flex-shrink-0">${order.currency === 'USD' ? formatCurrency(order.amount) : escapeHtml(order.currency) + ' ' + Number(order.amount).toLocaleString('en-US')}</p>
       ${action}
     </div>
   `;
@@ -317,7 +318,7 @@ ordersListEl.addEventListener('click', async (e) => {
   const card = e.target.closest('[data-order-id]');
   const id = card.getAttribute('data-order-id');
   const nextStatus = action === 'sent' ? 'paid' : 'cancelled';
-  const { error } = await supabaseClient.from('orders').update({ payment_status: nextStatus }).eq('id', id);
+  const { error } = await supabaseClient.from('orders').update({ payment_status: nextStatus }).eq('id', id).is('paystack_mode', null);
   ordersListStatusEl.textContent = error ? `Failed to update: ${error.message}` : 'Updated.';
   if (!error) {
     await loadOrdersList();

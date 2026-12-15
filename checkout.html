@@ -28,7 +28,7 @@
 
     <div>
       <h1 class="display display-lg mb-5">Checkout</h1>
-      <p class="prose-house mb-12">Your order is saved, then you'll be taken to Paystack to complete payment securely.</p>
+      <p class="prose-house mb-12">You'll complete your payment securely on Paystack in US dollars.</p>
 
       <form id="checkout-form" class="grid gap-8 max-w-[640px]">
         <div class="grid sm:grid-cols-2 gap-8">
@@ -69,100 +69,86 @@
   bootPage(async () => {
     await loadProducts();
 
-    const lines = cartLines();
-    if (lines.length === 0) {
-      location.href = 'cart.html';
-    }
-
-    const summaryItems = document.getElementById('summary-items');
-    lines.forEach((line) => {
-      const { piece, tone } = splitName(line.product);
-      summaryItems.insertAdjacentHTML('beforeend', `
+    let lines;
+    let expectedTotal;
+    function renderSummary() {
+      lines = cartLines();
+      expectedTotal = lines.reduce((sum, line) => sum + Math.round(line.product.price * 100) * line.qty, 0);
+      document.getElementById('summary-items').innerHTML = lines.map((line) => {
+        const { piece, tone } = splitName(line.product);
+        return `
         <div class="bag-line !grid-cols-[72px_1fr]">
           ${productPicture(line.product, '140px')}
           <div class="flex justify-between gap-4 text-[14px] leading-[1.55]">
             <div>${esc(piece)}<p class="soft">${[tone, `Size ${line.size}`, `Quantity ${line.qty}`].filter(Boolean).map(esc).join('<br>')}</p></div>
             <span class="tabular-nums">${formatPrice(line.product.price * line.qty)}</span>
           </div>
-        </div>
-      `);
+        </div>`;
+      }).join('');
+      document.getElementById('summary-total').textContent = formatPrice(expectedTotal / 100) + ' USD';
+      if (lines.length === 0) location.replace('cart.html');
+    }
+    renderSummary();
+    if (lines.length === 0) return new Promise(() => {}); // keep the loader up until the browser leaves
+
+    // The bag can be edited from the header here too; charge what it now holds.
+    document.getElementById('bag').addEventListener('close', renderSummary);
+
+    const form = document.getElementById('checkout-form');
+    const button = form.querySelector('button[type="submit"]');
+    const resetButton = () => {
+      button.disabled = false;
+      button.textContent = 'Place order';
+    };
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) resetButton();
     });
-    document.getElementById('summary-total').textContent = formatPrice(cartSubtotal());
 
-    document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-
-      const submitBtn = e.target.querySelector('button[type="submit"]');
+      if (button.disabled) return;
       const errorEl = document.getElementById('checkout-error');
       errorEl.classList.add('hidden');
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Placing order…';
+      button.disabled = true;
+      button.textContent = 'Opening Paystack…';
 
-      const firstName = document.getElementById('first-name').value.trim();
-      const lastName = document.getElementById('last-name').value.trim();
-      const email = document.getElementById('email').value.trim();
-      const reference = `TS-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const amount = cartSubtotal();
-
-      const order = {
-        reference,
-        customer_name: `${firstName} ${lastName}`.trim(),
-        customer_email: email,
-        shipping_address: {
-          address: document.getElementById('address').value.trim(),
-          city: document.getElementById('city').value.trim(),
-          postcode: document.getElementById('postcode').value.trim(),
-          country: document.getElementById('country').value.trim(),
-        },
-        items: lines.map((line) => ({
-          id: line.product.id,
-          name: line.product.name,
-          size: line.size,
-          qty: line.qty,
-          price: line.product.price,
-        })),
-        amount,
-        payment_status: 'pending',
-      };
-
-      const resetButton = () => {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Place order';
-      };
-
-      const { error: insertError } = await supabaseClient.from('orders').insert(order);
-      if (insertError) {
-        errorEl.textContent = 'Could not save your order — please try again.';
-        errorEl.classList.remove('hidden');
-        resetButton();
-        return;
-      }
-
-      let initRes;
+      const fields = new FormData(form);
+      const items = lines.map(line => ({ id: line.product.id, size: line.size, qty: line.qty }));
+      let redirecting = false;
       try {
-        initRes = await fetch('/api/paystack/initialize', {
+        const response = await fetch('/api/paystack/initialize', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reference, email, amount }),
+          body: JSON.stringify({
+            customer_name: `${fields.get('first-name')} ${fields.get('last-name')}`,
+            customer_email: fields.get('email'),
+            shipping_address: Object.fromEntries(
+              ['address', 'city', 'postcode', 'country'].map(key => [key, fields.get(key)]),
+            ),
+            items,
+            expected_total: expectedTotal,
+          }),
         });
+        const payment = await response.json().catch(() => null);
+        if (!response.ok || !payment?.authorization_url) {
+          errorEl.textContent = payment?.error || 'Could not start payment. Please try again.';
+          errorEl.classList.remove('hidden');
+          return;
+        }
+
+        try {
+          sessionStorage.setItem('tawel_payment_' + payment.reference, JSON.stringify(items));
+        } catch {
+          // Checkout still works with browser storage disabled.
+        }
+        location.assign(payment.authorization_url);
+        redirecting = true;
       } catch {
-        errorEl.textContent = 'Could not reach the payment service — please try again.';
+        errorEl.textContent = 'Could not reach the payment service. Please try again.';
         errorEl.classList.remove('hidden');
-        resetButton();
-        return;
+      } finally {
+        if (!redirecting) resetButton();
       }
-
-      const initData = await initRes.json();
-
-      if (!initRes.ok || !initData.authorization_url) {
-        errorEl.textContent = initData.error || 'Payments are not connected yet — please check back soon. Your order has been saved.';
-        errorEl.classList.remove('hidden');
-        resetButton();
-        return;
-      }
-
-      saveCart([]);
-      window.location.href = initData.authorization_url;
     });
   });
 </script>

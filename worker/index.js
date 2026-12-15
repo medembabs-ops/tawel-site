@@ -187,14 +187,13 @@ function matchesOrder(order, transaction) {
     && minorUnits(order.amount) === transaction.amount;
 }
 
+// Also lowers stock. The database function ignores an order that is already
+// paid, so verify and webhook can both call it, at once or repeatedly.
 async function markPaid(env, order) {
   if (order.payment_status === 'paid') return;
-  await database(env, 'orders', {
-    reference: 'eq.' + order.reference,
-    payment_status: 'neq.paid',
-  }, {
-    method: 'PATCH',
-    body: JSON.stringify({ payment_status: 'paid' }),
+  await database(env, 'rpc/mark_order_paid', {}, {
+    method: 'POST',
+    body: JSON.stringify({ order_reference: order.reference }),
   });
 }
 

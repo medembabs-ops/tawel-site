@@ -33,6 +33,7 @@ function setUp(t) {
     const url = new URL(input);
     switch (url.pathname) {
       case '/rest/v1/products':
+        assert.equal(options.method, undefined, 'only the database function may change stock');
         return Response.json([{
           id: 'rugby-polo', name: 'Rugby Polo', sizes: ['M', 'L'], price: 68, stock: state.stock,
         }]);
@@ -42,15 +43,18 @@ function setUp(t) {
           state.order = JSON.parse(options.body);
           return new Response(null, { status: 201 });
         }
+        assert.equal(options.method, undefined, 'only the database function may mark an order paid');
         assert.equal(url.searchParams.get('reference'), 'eq.' + state.order.reference);
-        if (options.method === 'PATCH') {
-          assert.equal(url.searchParams.get('payment_status'), 'neq.paid');
-          state.writes++;
-          if (state.failWrite) return new Response(null, { status: 503 });
-          state.order.payment_status = JSON.parse(options.body).payment_status;
-          return new Response(null, { status: 204 });
-        }
         return Response.json([state.order]);
+      case '/rest/v1/rpc/mark_order_paid':
+        assert.equal(options.method, 'POST');
+        assert.equal(options.headers.apikey, env.SUPABASE_SERVICE_ROLE_KEY);
+        assert.deepEqual(JSON.parse(options.body), { order_reference: state.order.reference });
+        state.writes++;
+        await state.beforeWrite?.();
+        if (state.failWrite) return new Response(null, { status: 503 });
+        markOrderPaid(state);
+        return new Response(null, { status: 204 });
       case '/transaction/initialize':
         assert.equal(options.headers.Authorization, 'Bearer ' + env.PAYSTACK_SECRET_KEY);
         state.initialization = JSON.parse(options.body);
@@ -65,6 +69,15 @@ function setUp(t) {
     }
   });
   return state;
+}
+
+// Stands in for public.mark_order_paid in supabase/schema.sql.
+function markOrderPaid(state) {
+  if (state.order.payment_status === 'paid') return;
+  state.order.payment_status = 'paid';
+  for (const { qty } of state.order.items) {
+    if (state.stock !== null) state.stock = Math.max(state.stock - qty, 0);
+  }
 }
 
 async function initialize(state) {
@@ -127,6 +140,45 @@ test('confirms the payment from Paystack and handles a duplicate webhook', async
   assert.equal(state.writes, 1);
 });
 
+test('lowers stock once when verify and webhook confirm the payment together', async t => {
+  const state = setUp(t);
+  state.stock = 5;
+  const { reference } = await initialize(state);
+  // Hold the first call until the second arrives, so both have read a pending order.
+  const bothCalled = Promise.withResolvers();
+  state.beforeWrite = () => {
+    if (state.writes === 2) bothCalled.resolve();
+    return bothCalled.promise;
+  };
+  const [verification, webhook] = await Promise.all([
+    post('verify', { reference }),
+    signedWebhook(payment(state)),
+  ]);
+  assert.deepEqual(await verification.json(), { status: 'paid' });
+  assert.equal(webhook.status, 200);
+  assert.equal(state.writes, 2);
+  assert.equal(state.stock, 3);
+});
+
+test('leaves untracked stock untouched', async t => {
+  const state = setUp(t);
+  state.stock = null;
+  await initialize(state);
+  assert.equal((await signedWebhook(payment(state))).status, 200);
+  assert.equal(state.order.payment_status, 'paid');
+  assert.equal(state.stock, null);
+});
+
+test('marks a successful payment paid when stock ran out after checkout', async t => {
+  const state = setUp(t);
+  const { reference } = await initialize(state);
+  state.stock = 1;
+  const verification = await post('verify', { reference });
+  assert.deepEqual(await verification.json(), { status: 'paid' });
+  assert.equal(state.order.payment_status, 'paid');
+  assert.equal(state.stock, 0);
+});
+
 test('keeps a pending transaction unpaid and lets a signed webhook confirm it', async t => {
   const state = setUp(t);
   const { reference } = await initialize(state);
@@ -156,13 +208,16 @@ test('rejects an invalid signature and leaves mismatched payments unpaid', async
 
 test('returns an error for a failed database update so Paystack can retry', async t => {
   const state = setUp(t);
-  await initialize(state);
+  const { reference } = await initialize(state);
   state.failWrite = true;
   assert.equal((await signedWebhook(payment(state))).status, 503);
+  assert.equal((await post('verify', { reference })).status, 503);
   assert.equal(state.order.payment_status, 'pending');
+  assert.equal(state.stock, 2);
   state.failWrite = false;
   assert.equal((await signedWebhook(payment(state))).status, 200);
   assert.equal(state.order.payment_status, 'paid');
+  assert.equal(state.stock, 0);
 });
 
 test('accepts a timestamped signature and rejects stale signatures when configured', async t => {

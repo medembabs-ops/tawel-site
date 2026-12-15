@@ -1,4 +1,4 @@
-// Tawel Style — shared chrome (nav/footer), cart, and placeholder plate icons.
+// Tawel Style — shared storefront chrome (header, menu, bag, footer), cart and product tiles.
 const CART_KEY = 'tawel_cart_v1';
 
 function getCart() {
@@ -66,145 +66,55 @@ function formatPrice(n) {
 function updateCartBadge() {
   document.querySelectorAll('[data-cart-count]').forEach((el) => {
     const count = cartCount();
-    el.textContent = count;
-    el.classList.toggle('hidden', count === 0);
+    el.textContent = count ? ` (${count})` : '';
   });
 }
 
-// Fixed home/search/account/cart icon dock, shown top-right on every page,
-// vertically centered on the header bar's line (top-10, minus half its own
-// height via -translate-y-1/2) — a fixed offset rather than a
-// viewport-relative top-1/2, since this element is itself position:fixed
-// (percentages there resolve against the viewport, not the bar). top-10
-// (2.5rem = 40px) is the midpoint of the 80px (h-20) header bar, so this
-// lines the icons up with the bar's star mark whether or not the bar
-// itself is visible yet (see renderHeaderDivider / initIconDockOpacity).
-function renderIconDock() {
-  if (document.getElementById('icon-dock')) return;
-  document.body.insertAdjacentHTML('beforeend', `
-    <div id="icon-dock" class="fixed top-10 -translate-y-1/2 right-6 md:right-8 z-40 flex flex-row gap-1 text-gold">
-      <a href="index.html" aria-label="Home" class="flex p-[8.4px] rounded opacity-80 hover:opacity-100 hover:bg-gold/10 focus-visible:opacity-100 focus-visible:bg-gold/10 active:opacity-60 transition-colors">
-        <svg class="icon h-[21px] w-[21px]" stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-          <path d="M946.5 505L560.1 118.8l-25.9-25.9a31.5 31.5 0 0 0-44.4 0L77.5 505a63.9 63.9 0 0 0-18.8 46c.4 35.2 29.7 63.3 64.9 63.3h42.5V940h691.8V614.3h43.4c17.1 0 33.2-6.7 45.3-18.8a63.6 63.6 0 0 0 18.7-45.3c0-17-6.7-33.1-18.8-45.2zM568 868H456V664h112v204zm217.9-325.7V868H632V640c0-22.1-17.9-40-40-40H432c-22.1 0-40 17.9-40 40v228H238.1V542.3h-96l370-369.7 23.1 23.1L882 542.3h-96.1z"></path>
-        </svg>
-      </a>
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
-      <div class="relative">
-        <button type="button" id="icon-dock-search-toggle" aria-label="Search" aria-expanded="false" aria-controls="icon-dock-search-form" class="flex p-[8.4px] rounded opacity-80 hover:opacity-100 hover:bg-gold/10 focus-visible:opacity-100 focus-visible:bg-gold/10 active:opacity-60 transition-colors">
-          <svg class="icon h-[21px] w-[21px]" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-          </svg>
-        </button>
-        <form id="icon-dock-search-form" class="hidden absolute right-0 top-full mt-2 w-56">
-          <label for="icon-dock-search-input" class="sr-only">Search products</label>
-          <input id="icon-dock-search-input" type="text" name="q" placeholder="Search" autocomplete="off" class="w-full bg-ink/80 border border-gold/40 text-ivory placeholder-blush text-[12px] tracking-wide px-3 py-2 outline-none focus:border-gold transition-colors" />
-        </form>
-      </div>
+// ---------------------------------------------------------------- Pictures
+// Photos uploaded through the admin panel are 10 MB+ originals. Supabase can
+// resize them on request, so each one is offered to the browser at several
+// widths. Photos that ship with the site have pre-built .webp versions. If a
+// resized version ever fails to load, the original is used instead.
+const STORAGE_PUBLIC = '/storage/v1/object/public/';
+const LOCAL_PHOTO = /^(assets\/img\/(?:products|lifestyle|lock\/model)[^?]*)\.(?:png|jpg)$/;
 
-      <button type="button" aria-label="Account" class="flex p-[8.4px] rounded opacity-60 hover:opacity-80 hover:bg-gold/10 focus-visible:opacity-80 focus-visible:bg-gold/10 active:opacity-50 transition-colors">
-        <svg class="icon h-[21px] w-[21px]" stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 2.5a5.5 5.5 0 0 1 3.096 10.047 9.005 9.005 0 0 1 5.9 8.181.75.75 0 1 1-1.499.044 7.5 7.5 0 0 0-14.993 0 .75.75 0 0 1-1.5-.045 9.005 9.005 0 0 1 5.9-8.18A5.5 5.5 0 0 1 12 2.5ZM8 8a4 4 0 1 0 8 0 4 4 0 0 0-8 0Z"></path>
-        </svg>
-      </button>
-
-      <a href="cart.html" aria-label="View cart" class="relative flex p-[8.4px] rounded opacity-80 hover:opacity-100 hover:bg-gold/10 focus-visible:opacity-100 focus-visible:bg-gold/10 active:opacity-60 transition-colors">
-        <svg class="icon h-[21px] w-[21px]" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="9" cy="21" r="1"></circle>
-          <circle cx="20" cy="21" r="1"></circle>
-          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-        </svg>
-        <span data-cart-count class="hidden absolute top-0 right-0 inline-flex items-center justify-center w-4 h-4 text-[9px] rounded-full bg-gold text-ink">0</span>
-      </a>
-    </div>
-  `);
-
-  const searchToggle = document.getElementById('icon-dock-search-toggle');
-  const searchForm = document.getElementById('icon-dock-search-form');
-  if (searchToggle && searchForm) {
-    const closeSearch = () => {
-      searchForm.classList.add('hidden');
-      searchToggle.setAttribute('aria-expanded', 'false');
-    };
-    searchToggle.addEventListener('click', () => {
-      const isHidden = searchForm.classList.toggle('hidden');
-      searchToggle.setAttribute('aria-expanded', String(!isHidden));
-      if (!isHidden) searchForm.querySelector('#icon-dock-search-input').focus();
-    });
-    searchForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const q = searchForm.querySelector('#icon-dock-search-input').value.trim();
-      location.href = q ? `shop.html?search=${encodeURIComponent(q)}` : 'shop.html';
-    });
-    // Clicking anywhere else on the page (another icon, the page body)
-    // closes the search field instead of leaving it stranded open.
-    document.addEventListener('click', (e) => {
-      if (searchForm.classList.contains('hidden')) return;
-      if (searchForm.contains(e.target) || searchToggle.contains(e.target)) return;
-      closeSearch();
-    });
+function srcsetFor(src) {
+  if (src.includes(STORAGE_PUBLIC)) {
+    const base = src.replace(STORAGE_PUBLIC, '/storage/v1/render/image/public/');
+    return [480, 800, 1200, 1800, 2400].map((w) => `${base}?width=${w}&quality=78&resize=contain ${w}w`).join(', ');
   }
-  updateCartBadge();
-  initIconDockOpacity();
-}
-
-// The dock's icons read as gold-on-dark over the hero art, so they start
-// slightly transparent there by design. On any page — or any scroll
-// position — where that dark hero isn't behind them, transparency just
-// makes them harder to see, so this snaps them fully opaque instead —
-// and, on the homepage, fades in the bordeaux header bar behind them
-// (present but hidden over the hero itself) so they sit on a real
-// background instead of floating directly over the page content.
-function initIconDockOpacity() {
-  const dock = document.getElementById('icon-dock');
-  const hero = document.getElementById('landing-hero');
-  if (!dock) return;
-
-  if (!hero) {
-    dock.classList.add('icon-dock-solid');
-    return;
+  if (src === 'brand_assets/wordmark-bordeaux.png') {
+    return 'brand_assets/wordmark-bordeaux-640.webp 640w, brand_assets/wordmark-bordeaux-1600.webp 1600w';
   }
-
-  const update = () => {
-    const pastHero = hero.getBoundingClientRect().bottom <= 0;
-    dock.classList.toggle('icon-dock-solid', pastHero);
-    const divider = document.getElementById('header-divider');
-    if (divider) divider.classList.toggle('header-divider-hidden', !pastHero);
-  };
-  update();
-  window.addEventListener('scroll', update, { passive: true });
-  window.addEventListener('resize', update);
+  const local = src.match(LOCAL_PHOTO);
+  return local ? `${local[1]}-640.webp 640w, ${local[1]}.webp 1100w` : '';
 }
 
-// Fixed header bar behind the icon dock, matching the footer's bordeaux
-// so the page reads as bracketed by the same colour top and bottom.
-// Pass { startHidden: true } on pages with their own full-bleed hero
-// (the bar would otherwise sit on top of it at full opacity) — the bar
-// is faded in later, by initIconDockOpacity(), once that hero scrolls
-// out of view.
-function renderHeaderDivider(options = {}) {
-  if (document.getElementById('header-divider')) return;
-  document.body.insertAdjacentHTML('beforeend', `
-    <div id="header-divider" class="fixed top-0 inset-x-0 z-30 h-20 bg-white border-b border-blush${options.startHidden ? ' header-divider-hidden' : ''}">
-      <img src="brand_assets/gold-star.png" alt="" data-content-key="images.gold_star" class="absolute top-1/2 left-14 md:left-16 -translate-y-1/2 h-20 w-auto" />
-    </div>
-  `);
+const IMG_FALLBACK = "this.onerror=null;this.removeAttribute('srcset')";
+
+function picture(src, alt, sizes, attrs = 'loading="lazy"') {
+  const srcset = srcsetFor(src);
+  return `<img ${attrs} ${srcset ? `sizes="${sizes}" srcset="${esc(srcset)}" onerror="${IMG_FALLBACK}"` : ''} src="${esc(src)}" alt="${esc(alt)}" />`;
 }
 
-// Simple original line-art marks used as stand-ins until real product
-// photography is supplied. Each is a minimal single-path garment glyph.
-const PLATE_ICONS = {
-  a: '<path d="M60 20c-8 6-16 6-24 0l-10 14 8 8v78h72v-78l8-8-10-14c-8 6-16 6-24 0" stroke-width="1.5"/><path d="M60 34v88" stroke-width="1"/>',
-  b: '<path d="M46 22h28l6 16-6 8 8 74H38l8-74-6-8z" stroke-width="1.5"/>',
-  c: '<path d="M40 22h40l4 96h-18l-6-58-6 58H36z" stroke-width="1.5"/>',
-  d: '<path d="M48 18l-6 10 8 6v10l-10 78h40l-10-78v-10l8-6-6-10z" stroke-width="1.5"/>',
-  e: '<path d="M60 18c-9 5-18 5-27 1l-13 16 9 9v78h62v-78l9-9-13-16c-9 4-18 4-27-1" stroke-width="1.5"/><path d="M48 30l24 0" stroke-width="1"/>',
-  f: '<path d="M44 20h32l5 14-6 6v80H45V40l-6-6z" stroke-width="1.5"/><path d="M60 40v72" stroke-width="1"/>',
-  g: '<rect x="24" y="54" width="72" height="14" rx="2" stroke-width="1.5"/><circle cx="60" cy="61" r="4" stroke-width="1.5"/>',
-  h: '<rect x="26" y="42" width="68" height="38" stroke-width="1.5"/><path d="M26 61h68M60 42v38" stroke-width="1"/>',
-};
+// Same thing for an <img> already in the page (see applySiteContent).
+function setPicture(img, src) {
+  const srcset = srcsetFor(src);
+  if (srcset) {
+    img.setAttribute('onerror', IMG_FALLBACK);
+    if (!img.sizes) img.sizes = '100vw';
+    img.srcset = srcset;
+  } else {
+    img.removeAttribute('srcset');
+  }
+  img.src = src;
+}
 
-// Renders a real (licensed) photo when a product has one, falling back to
-// the line-art placeholder plate otherwise.
+// ---------------------------------------------------------------- Products
 // Stock is nullable/untracked (empty admin field = always available, same
 // as every product before stock tracking existed) — only an explicit 0
 // (or less) counts as sold out.
@@ -212,118 +122,501 @@ function isSoldOut(product) {
   return product.stock !== null && product.stock !== undefined && Number(product.stock) <= 0;
 }
 
-function mediaMarkup(product, classes) {
-  const soldOutBadge = isSoldOut(product) ? '<span class="label text-[10px] text-ivory bg-ink/80 px-2.5 py-1.5 absolute top-3 left-3 z-10">Sold out</span>' : '';
-  if (product.image) {
-    return `<div class="${classes} media-photo">${soldOutBadge}<img src="${product.image}" alt="${product.name}" loading="lazy" /><span class="photo-credit">${product.credit}</span></div>`;
-  }
-  return `<div class="${classes} plate" data-plate="${product.plate}">${soldOutBadge}</div>`;
+// "Well Beloved Rugby Polo — Green" → the piece, and the tone it comes in.
+function splitName(product) {
+  const [piece, ...tone] = product.name.split(' — ');
+  return { piece, tone: tone.join(' — ') };
 }
 
-function initPlates() {
-  document.querySelectorAll('[data-plate]:not([data-plate-rendered])').forEach((el) => {
-    const key = el.getAttribute('data-plate');
-    const glyph = PLATE_ICONS[key] || PLATE_ICONS.a;
-    el.innerHTML = `<svg viewBox="0 0 120 120" class="w-1/3 h-1/3 mx-auto my-auto absolute inset-0" fill="none" stroke="#63010F" stroke-linecap="round" stroke-linejoin="round">${glyph}</svg><span class="plate-tag">Plate pending</span>`;
-    el.setAttribute('data-plate-rendered', 'true');
+function productPicture(product, sizes, attrs, overlay = '') {
+  return `<div class="pic${product.image ? '' : ' pic-empty'}">${isSoldOut(product) ? '<span class="tag caps">Sold out</span>' : ''}${product.image ? picture(product.image, product.name, sizes, attrs) : ''}${overlay}</div>`;
+}
+
+function pieceMarkup(product) {
+  const { piece, tone } = splitName(product);
+  const sizes = isSoldOut(product) ? '' : `<span class="piece-sizes caps" aria-hidden="true">${product.sizes.map((size) => `<span>${esc(size)}</span>`).join('')}</span>`;
+  return `
+    <a href="product.html?id=${encodeURIComponent(product.id)}" class="piece">
+      ${productPicture(product, '(min-width: 900px) 34vw, 50vw', undefined, sizes)}
+      <div class="piece-info">
+        <span class="piece-name">${esc(piece)}</span>
+        <span class="piece-price">${formatPrice(product.price)}</span>
+        <span class="piece-tone">${esc(tone)}</span>
+      </div>
+    </a>`;
+}
+
+// ------------------------------------------------------------------ Header
+const STAR = '<img class="star" src="assets/img/cursor/star-64.png" alt="" />';
+const ICON = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="square" aria-hidden="true">${paths}</svg>`;
+const ICON_SEARCH = ICON('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>');
+const ICON_BAG = ICON('<path d="M4 8h16l-1 13H5L4 8Z"/><path d="M8.5 10.500V7a3.500 3.500 0 0 1 7 0v3.500"/>');
+const ICON_CLOSE = ICON('<path d="m5 5 14 14M19 5 5 19"/>');
+
+const MENU = [
+  ['The Collection', 'shop.html'],
+  ['Polos', 'shop.html?category=Polos'],
+  ['Tops', 'shop.html?category=Tops'],
+  ['The Vault', 'vault.html'],
+  ['The House', 'about.html'],
+  ['Client Care', 'contact.html'],
+];
+
+function renderHeader() {
+  if (document.querySelector('.site-header')) return;
+  document.body.insertAdjacentHTML('afterbegin', `
+    <header class="site-header">
+      <div class="flex">
+        <button type="button" class="hbtn" id="menu-btn" aria-expanded="false" aria-controls="menu">${STAR}<span class="txt caps">Menu</span></button>
+        <button type="button" class="hbtn only-wide" data-open="search">${ICON_SEARCH}<span class="txt caps">Search</span></button>
+      </div>
+      <a href="index.html" class="brand" aria-label="Tawel Style, home"><img class="wordmark" alt="" data-content-key="images.wordmark" data-fallback="brand_assets/wordmark-bordeaux.png" /></a>
+      <div class="flex">
+        <button type="button" class="hbtn min-[900px]:!hidden" data-open="search" aria-label="Search">${ICON_SEARCH}</button>
+        <button type="button" class="hbtn" data-open="bag">${ICON_BAG}<span class="caps"><span class="txt">Bag</span><span class="sr-only min-[900px]:hidden">Bag</span><span data-cart-count></span></span></button>
+      </div>
+    </header>
+    <nav class="menu" id="menu" aria-label="Main">
+      ${MENU.map(([label, href], i) => `<a class="menu-band display" style="--i:${i}" href="${href}"><span class="inner">${STAR}<span>${label}</span></span></a>`).join('')}
+    </nav>`);
+
+  document.body.insertAdjacentHTML('beforeend', `
+    <dialog class="sheet sheet-top" id="search" aria-label="Search">
+      <form class="search-form" action="shop.html">
+        <input class="display" type="search" name="search" aria-label="Search the collection" placeholder="Search the collection" autocomplete="off" />
+        <button type="submit" class="link caps">Search</button>
+        <button type="button" class="hbtn" data-close aria-label="Close search">${ICON_CLOSE}</button>
+      </form>
+    </dialog>
+    <dialog class="sheet sheet-right" id="bag" aria-label="Your bag"></dialog>`);
+
+  const header = document.querySelector('.site-header');
+  const menu = document.getElementById('menu');
+  const menuBtn = document.getElementById('menu-btn');
+
+  const toggleMenu = (open) => {
+    menu.classList.toggle('is-open', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+    document.documentElement.classList.toggle('menu-open', open);
+    document.querySelectorAll('main, #site-footer').forEach((el) => { el.inert = open; });
+    updateHeader();
+  };
+  menuBtn.addEventListener('click', () => toggleMenu(!menu.classList.contains('is-open')));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu.classList.contains('is-open')) {
+      toggleMenu(false);
+      menuBtn.focus();
+    }
+  });
+  // Choosing a category while already on the shop page only changes the
+  // query string in some browsers' back/forward cache, so always close.
+  window.addEventListener('pagehide', () => toggleMenu(false));
+
+  header.querySelectorAll('[data-open]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      toggleMenu(false);
+      if (btn.dataset.open === 'bag') openBag();
+      else document.getElementById('search').showModal();
+    });
+  });
+  document.querySelectorAll('dialog.sheet').forEach((dialog) => {
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog || e.target.closest('[data-close]')) dialog.close();
+    });
+  });
+
+  // On the homepage the wordmark opens at masthead size over the hero and
+  // draws up into the header as the page scrolls.
+  const hero = document.getElementById('landing-hero');
+  const brand = header.querySelector('.brand');
+  const mark = brand.querySelector('img');
+  mark.sizes = hero ? '60vw' : '260px';
+  if (hero) mark.classList.add('ink-write');
+
+  function updateHeader() {
+    const menuOpen = menu.classList.contains('is-open');
+    const overHero = hero && !menuOpen && hero.getBoundingClientRect().bottom > header.offsetHeight;
+    header.classList.toggle('is-over', Boolean(overHero));
+    if (!hero) return;
+    const vw = document.documentElement.clientWidth;
+    const small = vw >= 900 ? 260 : 176;
+    const big = vw >= 900 ? Math.min(vw * 0.54, window.innerHeight * 0.9, 1100) : vw * 0.88;
+    const eased = menuOpen ? 1 : Math.min(1, Math.max(0, window.scrollY / (window.innerHeight * 0.5)));
+    const restY = (header.offsetHeight - small / 5.288) / 2;
+    const y = header.offsetHeight * 0.92 * (1 - eased) + restY * eased;
+    // Width rather than scale(): a scaled-down raster turns the mark's
+    // hairlines jagged, and nothing else is laid out around it.
+    mark.style.width = `${(big + (small - big) * eased).toFixed(1)}px`;
+    brand.style.transform = `translate(-50%, ${y.toFixed(2)}px)`;
+  }
+  updateHeader();
+  let queued = false;
+  const queue = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; updateHeader(); });
+  };
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue);
+  updateCartBadge();
+}
+
+// --------------------------------------------------------------------- Bag
+function bagLineMarkup(line) {
+  const { piece, tone } = splitName(line.product);
+  const href = `product.html?id=${encodeURIComponent(line.product.id)}`;
+  return `
+    <a href="${href}" aria-label="${esc(line.product.name)}">${productPicture(line.product, '160px')}</a>
+    <div class="flex flex-col text-[14px] leading-[1.55]">
+      <div class="flex justify-between gap-4">
+        <a href="${href}" class="hover:text-bordeaux active:opacity-60 transition-colors">${esc(piece)}</a>
+        <span class="tabular-nums">${formatPrice(line.product.price * line.qty)}</span>
+      </div>
+      <p class="soft">${[tone, `Size ${line.size}`].filter(Boolean).map(esc).join(', ')}</p>
+      <div class="flex items-center justify-between mt-auto pt-4">
+        <div class="qty">
+          <button type="button" data-bag="decrease" data-index="${line.index}" aria-label="One fewer" ${line.qty <= 1 ? 'disabled' : ''}>−</button>
+          <output>${line.qty}</output>
+          <button type="button" data-bag="increase" data-index="${line.index}" aria-label="One more">+</button>
+        </div>
+        <button type="button" class="link text-[13px]" data-bag="remove" data-index="${line.index}">Remove</button>
+      </div>
+    </div>`;
+}
+
+// Wires the +/−/Remove buttons inside `root`; `rerender` redraws it after.
+function bindBagControls(root, rerender) {
+  root.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-bag]');
+    if (!btn) return;
+    const { bag: action, index } = btn.dataset;
+    const line = getCart()[Number(index)];
+    if (!line) return;
+    if (action === 'remove') removeFromCart(Number(index));
+    else updateQty(Number(index), line.qty + (action === 'increase' ? 1 : -1));
+    rerender();
+    root.querySelector(`[data-bag="${action}"][data-index="${index}"]:not(:disabled)`)?.focus();
   });
 }
 
+function renderBag() {
+  const lines = cartLines();
+  document.getElementById('bag').innerHTML = `
+    <div class="bag-head">
+      <h2 class="caps" tabindex="-1" autofocus>Bag${lines.length ? ` (${cartCount()})` : ''}</h2>
+      <button type="button" class="hbtn" data-close aria-label="Close bag">${ICON_CLOSE}</button>
+    </div>
+    <div class="bag-body">
+      ${lines.length
+        ? lines.map((line) => `<div class="bag-line">${bagLineMarkup(line)}</div>`).join('')
+        : '<div class="py-16"><p class="display display-md mb-6">Your bag is empty.</p><a href="shop.html" class="link caps">Shop the collection</a></div>'}
+    </div>
+    ${lines.length ? `
+      <div class="bag-foot">
+        <div class="flex justify-between mb-1"><span>Subtotal</span><span class="tabular-nums">${formatPrice(cartSubtotal())}</span></div>
+        <p class="soft text-[13px] mb-5">Shipping and taxes calculated at checkout.</p>
+        <a href="checkout.html" class="btn caps w-full">Checkout</a>
+        <div class="text-center mt-3"><a href="cart.html" class="link caps">View bag</a></div>
+      </div>` : ''}`;
+}
+
+async function openBag() {
+  const bag = document.getElementById('bag');
+  if (!PRODUCTS.length && getCart().length) await loadProducts();
+  renderBag();
+  if (!bag.dataset.bound) {
+    bag.dataset.bound = 'true';
+    bindBagControls(bag, renderBag);
+  }
+  if (!bag.open) bag.showModal();
+}
+
+// ------------------------------------------------------------------ Footer
 function renderFooter() {
   const mount = document.getElementById('site-footer');
   if (!mount) return;
-  const year = new Date().getFullYear();
+  const column = (title, links) => `
+    <div>
+      <p class="caps mb-4">${title}</p>
+      <ul>${links.map(([label, href]) => `<li><a href="${href}"${href.startsWith('http') ? ' target="_blank" rel="noopener noreferrer"' : ''}>${label}</a></li>`).join('')}</ul>
+    </div>`;
   mount.innerHTML = `
-    <footer class="bg-bordeaux text-ivory">
-      <div class="max-w-7xl mx-auto px-6 md:px-10 py-16 grid grid-cols-2 md:grid-cols-4 gap-10">
-        <div class="col-span-2 md:col-span-1 flex items-center">
-          <img src="brand_assets/wordmark-bordeaux.png" alt="Tawel Style" data-content-key="images.wordmark" class="h-16 w-auto wordmark-reversed" />
+    <footer class="site-footer${mount.hasAttribute('data-flush') ? ' flush' : ''}">
+      <div class="footer-in">
+        <div class="footer-cols">
+          <a href="index.html" class="block w-fit h-fit active:opacity-70" aria-label="Tawel Style, home"><img class="wordmark wordmark-reversed" style="width:260px;margin-left:-13px" sizes="260px" alt="" data-content-key="images.wordmark" data-fallback="brand_assets/wordmark-bordeaux.png" /></a>
+          ${column('Shop', [['The Collection', 'shop.html'], ['Polos', 'shop.html?category=Polos'], ['Tops', 'shop.html?category=Tops']])}
+          ${column('House', [['The House', 'about.html'], ['The Vault', 'vault.html'], ['Instagram', 'https://www.instagram.com/tawelstyle']])}
+          ${column('Client Care', [['Contact', 'contact.html'], ['Shipping and returns', 'contact.html#shipping'], ['Your bag', 'cart.html']])}
         </div>
-        <div>
-          <p class="label text-[10px] text-blush mb-4">Shop</p>
-          <ul class="space-y-2 text-[13px]">
-            <li><a href="shop.html" class="hover:text-white transition-colors">All pieces</a></li>
-            <li><a href="shop.html?category=Tops" class="hover:text-white transition-colors">Tops</a></li>
-            <li><a href="shop.html?category=Polos" class="hover:text-white transition-colors">Polos</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="label text-[10px] text-blush mb-4">House</p>
-          <ul class="space-y-2 text-[13px]">
-            <li><a href="about.html" class="hover:text-white transition-colors">About</a></li>
-            <li><a href="contact.html" class="hover:text-white transition-colors">Contact</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="label text-[10px] text-blush mb-4">Client Care</p>
-          <ul class="space-y-2 text-[13px]">
-            <li><a href="cart.html" class="hover:text-white transition-colors">Your cart</a></li>
-            <li><a href="contact.html" class="hover:text-white transition-colors">Shipping &amp; returns</a></li>
-          </ul>
-        </div>
+        <p class="mt-20 text-[13px]">&copy; ${new Date().getFullYear()} Tawel Style</p>
       </div>
-      <div class="border-t border-white/15">
-        <div class="max-w-7xl mx-auto px-6 md:px-10 py-6 text-[11px] text-blush">
-          <p>&copy; ${year} Tawel Style. All rights reserved.</p>
-        </div>
-      </div>
-    </footer>
-  `;
+    </footer>`;
 }
 
-// Vanilla equivalent of a scroll-linked "tilt card" — a title that rises and
-// a framed panel that un-tilts and settles as the section scrolls through
-// view. Driven by rAF + getBoundingClientRect instead of a motion library,
-// to keep the site dependency-free.
-function initScrollCard() {
-  const sections = document.querySelectorAll('.scroll-card-section');
-  if (!sections.length) return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-  let ticking = false;
-  function update() {
-    const vh = window.innerHeight;
-    sections.forEach((section) => {
-      const rect = section.getBoundingClientRect();
-      const progress = Math.min(1, Math.max(0, (vh - rect.top) / (rect.height + vh)));
-      section.style.setProperty('--progress', progress.toFixed(4));
-    });
-    ticking = false;
-  }
-  function onScroll() {
-    if (!ticking) {
-      requestAnimationFrame(update);
-      ticking = true;
+// Bodoni Moda ships without kerning for W + lowercase, which leaves a hole in
+// "We" and "World" at display sizes. Tuck the next letter in by hand.
+function kernDisplay() {
+  document.querySelectorAll('.display').forEach((el) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      if (/W[aeo]/.test(walker.currentNode.data) && !walker.currentNode.parentElement.matches('.kern-w')) nodes.push(walker.currentNode);
     }
-  }
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
-  update();
-}
-
-// Auto-advancing marquee. Purely CSS-driven (see .infinite-slider-track's
-// animation in style.css) rather than a JS requestAnimationFrame loop —
-// that JS version turned out to silently stop advancing on real devices
-// with system-level power-saving active, since that throttles JS timers
-// browser-wide (not just in one browser) but doesn't touch compositor-run
-// CSS animations. This function's only job is setting each track's
-// animation-duration from its data-speed attribute (px/second) so the
-// admin-tunable speed still works the same way it used to.
-function initInfiniteSliders() {
-  document.querySelectorAll('.infinite-slider').forEach((el) => {
-    const track = el.querySelector('.infinite-slider-track');
-    if (!track || track.dataset.sliderInit) return;
-    track.dataset.sliderInit = 'true';
-
-    const speed = parseFloat(el.dataset.speed || '40'); // px/second
-    const halfWidth = track.scrollWidth / 2;
-    const duration = halfWidth > 0 ? halfWidth / speed : 40;
-    track.style.animationDuration = `${duration}s`;
+    nodes.forEach((node) => {
+      const pieces = node.data.split(/W(?=[aeo])/);
+      const out = document.createDocumentFragment();
+      pieces.forEach((text, i) => {
+        if (i) {
+          const w = document.createElement('span');
+          w.className = 'kern-w';
+          w.textContent = 'W';
+          out.append(w);
+        }
+        out.append(text);
+      });
+      node.replaceWith(out);
+    });
   });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  initPlates();
-  updateCartBadge();
-  initScrollCard();
-});
+// ------------------------------------------------------------------ Motion
+// Scroll reveals (styles: the "Scroll" section of house.css). Each element
+// plays once. The bag, cart and checkout are left still on purpose.
+function splitWords(el) {
+  const words = el.textContent.trim().split(/\s+/);
+  el.innerHTML = words.map((word, i) => `<span class="word" style="--w:${(i / Math.max(1, words.length - 1)).toFixed(3)}">${esc(word)}</span>`).join(' ');
+}
+
+function initMotion() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  document.querySelectorAll('.manifesto p').forEach(splitWords);
+
+  const show = (el) => el.classList.replace('m-wait', 'm-in');
+  const observer = new IntersectionObserver((entries) => {
+    entries.filter((entry) => entry.isIntersecting).forEach(({ target, boundingClientRect }) => {
+      observer.unobserve(target);
+      // Neighbours follow one another from left to right.
+      const delay = (Math.max(0, boundingClientRect.left) / window.innerWidth) * 260;
+      const start = () => setTimeout(() => show(target), delay);
+      // Don't unroll an empty frame: wait for the photo, but never for long.
+      const img = target.matches('.pic') ? target.querySelector(':scope > img') : null;
+      if (!img || img.complete) start();
+      else Promise.race([
+        new Promise((done) => { img.onload = done; }),
+        new Promise((done) => { setTimeout(done, 1500); }),
+      ]).then(start);
+    });
+  }, { rootMargin: '0px 0px -10% 0px' });
+
+  // A fully masked photo counts as off-screen to the browser, so
+  // loading="lazy" would never fetch it. Fetch it from a screen away instead.
+  const preloader = new IntersectionObserver((entries) => {
+    entries.filter((entry) => entry.isIntersecting).forEach(({ target }) => {
+      preloader.unobserve(target);
+      target.querySelectorAll(':scope > img').forEach((img) => { img.loading = 'eager'; });
+    });
+  }, { rootMargin: '100% 100%' });
+
+  document.querySelectorAll('main .pic, .rise, .colour-bands, .site-footer').forEach((el) => {
+    if (el.matches('.pdp-media') || el.closest('.bag-line, .tones')) return;
+    el.classList.add('m-wait');
+    observer.observe(el);
+    if (el.matches('.pic')) preloader.observe(el);
+  });
+}
+
+// The product photo magnifies around the pointer (see .pdp-media).
+function initZoom(frame) {
+  const img = frame.querySelector(':scope > img');
+  if (!img) return;
+  const aim = (e) => {
+    const box = frame.getBoundingClientRect();
+    img.style.transformOrigin = `${((e.clientX - box.left) / box.width) * 100}% ${((e.clientY - box.top) / box.height) * 100}%`;
+  };
+  frame.addEventListener('pointerenter', aim);
+  frame.addEventListener('pointermove', aim);
+}
+
+// ----------------------------------------------------------------- Opening
+const SOFT_LANDING = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+
+// Fonts and Tailwind load alongside the loader; hold the page back until both
+// are in (within reason), so it never appears half-dressed.
+async function stylesReady() {
+  const fonts = document.getElementById('fonts');
+  const type = (async () => {
+    if (fonts && fonts.media !== 'all') await new Promise((done) => { fonts.addEventListener('load', done, { once: true }); });
+    await Promise.all(['400 40px "Bodoni Moda"', '400 13px "Jost"', '400 15px "Inter"'].map((font) => document.fonts.load(font)));
+  })().catch(() => {});
+
+  const probe = document.createElement('i');
+  probe.className = 'hidden';
+  document.body.append(probe);
+  const utilities = (async () => {
+    while (probe.isConnected && getComputedStyle(probe).display !== 'none') await pause(16);
+  })();
+  await Promise.race([Promise.all([type, utilities]), pause(2500)]);
+  probe.remove();
+}
+
+// Cuts a picture into a grid of shards laid exactly over the original. They
+// come back in falling order: bottom row first, scattered across each row.
+function shatter(stage, layer) {
+  const box = stage.getBoundingClientRect();
+  const [cols, rows] = box.width > box.height ? [4, 3] : [3, 4];
+  const edge = (i, n, size) => Math.round((i * size) / n);
+  const shards = [];
+  for (let row = rows - 1; row >= 0; row -= 1) {
+    const order = [...Array(cols).keys()].sort((a, b) => ((a * 2 + row) % cols) - ((b * 2 + row) % cols) || a - b);
+    order.forEach((col) => {
+      const x = edge(col, cols, box.width);
+      const y = edge(row, rows, box.height);
+      const shard = document.createElement('div');
+      shard.className = 'shard';
+      shard.style.cssText = `left:${box.left + x}px;top:${box.top + y}px;width:${edge(col + 1, cols, box.width) - x}px;height:${edge(row + 1, rows, box.height) - y}px`;
+      const copy = stage.cloneNode(true);
+      copy.removeAttribute('id');
+      copy.querySelector('.hero-foot')?.remove();
+      copy.style.cssText += `;visibility:visible;position:absolute;inset:auto;min-height:0;margin:0;left:${-x}px;top:${-y}px;width:${box.width}px;height:${box.height}px`;
+      shard.append(copy);
+      layer.append(shard);
+      shards.push(shard);
+    });
+  }
+  return shards;
+}
+
+async function openSite() {
+  const loader = document.getElementById('loader');
+  const root = document.documentElement;
+  if (!loader) return;
+
+  const intro = root.classList.contains('intro') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!intro) {
+    root.classList.remove('intro');
+    const shown = Number(getComputedStyle(loader).opacity);
+    if (shown > 0.05) await loader.animate({ opacity: [shown, 0] }, { duration: 200, easing: 'ease' }).finished;
+    loader.remove();
+    return;
+  }
+
+  // Any tap, key or scroll goes straight to the page.
+  const running = new Set();
+  let skipped = false;
+  const skip = () => {
+    skipped = true;
+    running.forEach((animation) => animation.finish());
+  };
+  const skipEvents = ['pointerdown', 'keydown', 'wheel', 'touchmove'];
+  skipEvents.forEach((type) => window.addEventListener(type, skip, { passive: true }));
+  const play = (el, frames, options) => {
+    const animation = el.animate(frames, { easing: SOFT_LANDING, fill: 'both', ...options });
+    running.add(animation);
+    if (skipped) animation.finish();
+    return animation.finished;
+  };
+  // translate and rotate rather than transform, which some of these already use.
+  const fall = (elements, start = 0) => Promise.all(elements.map((el, i) => play(
+    el,
+    { translate: ['0 -72px', '0 0'], rotate: [`${i % 2 ? 2.5 : -2.5}deg`, '0deg'], opacity: [0, 1] },
+    { duration: 700, delay: start + i * 70, fill: 'backwards' },
+  )));
+
+  const mark = loader.querySelector('.loader-mark');
+  const nib = loader.querySelector('.nib');
+  const hero = document.getElementById('landing-hero');
+  const stage = hero || document.querySelector('.lock-photo, .pdp-media');
+
+  try {
+    // Let the signature finish, and have the picture ready to cut.
+    const writing = mark.querySelector('.wordmark').getAnimations()[0];
+    if (writing) running.add(writing);
+    const photo = stage?.querySelector('img');
+    await Promise.all([writing?.finished, photo && Promise.race([photo.decode().catch(() => {}), pause(2200)])]);
+
+    const dropShards = () => {
+      const bottom = window.innerHeight;
+      return Promise.all(shatter(stage, loader).map((shard, i) => play(
+        shard,
+        { transform: [`translateY(${-bottom - 40}px) rotate(${i % 2 ? 5 : -5}deg)`, 'none'] },
+        { duration: 850, delay: i * 62 },
+      )));
+    };
+
+    play(nib, { opacity: [1, 0] }, { duration: 200, easing: 'ease' });
+
+    if (hero) {
+      // The picture lands on the maroon while the signature travels from the
+      // centre to the masthead, so the page is already there underneath.
+      const target = document.querySelector('.site-header .brand img');
+      target.classList.remove('ink-write');
+      const from = mark.getBoundingClientRect();
+      const to = target.getBoundingClientRect();
+      const landing = dropShards();
+      mark.style.cssText = `left:${to.left}px;top:${to.top}px;width:${to.width}px;translate:none;transform-origin:0 0`;
+      await Promise.all([landing, play(
+        mark,
+        { transform: [`translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`, 'none'] },
+        { duration: 1350, delay: 120, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
+      )]);
+      loader.remove();
+      await fall([...document.querySelectorAll('.site-header .hbtn, .hero-foot > *')].filter((el) => el.offsetParent));
+    } else {
+      // Elsewhere the maroon drops away and the page's own pieces fall in.
+      const inView = (el) => {
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && box.top < window.innerHeight && box.bottom > 0;
+      };
+      const pieces = [...document.querySelectorAll('.site-header .hbtn, .site-header .brand, .lock-copy > *, main h1, main .filters, main .prose-house, main .piece, .pdp-info > *, main dl, main form')]
+        .filter((el, _, all) => inView(el) && !all.some((other) => other !== el && other.contains(el)));
+      // These arrive by falling, so they don't also unroll.
+      pieces.forEach((el) => el.querySelectorAll('.m-wait').forEach((pic) => pic.classList.remove('m-wait')));
+      if (stage) stage.style.visibility = 'hidden';
+      document.querySelector('.lock .ink-write')?.classList.remove('ink-write');
+
+      const falling = fall(pieces, 420);
+      await Promise.all([loader.querySelector('.loader-field'), mark].map((el) => play(
+        el,
+        { transform: ['none', `translateY(${window.innerHeight + 10}px)`] },
+        { duration: 650, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
+      )));
+      if (stage) {
+        await dropShards();
+        stage.style.visibility = '';
+      }
+      loader.remove();
+      await falling;
+    }
+  } finally {
+    skipEvents.forEach((type) => window.removeEventListener(type, skip));
+    if (stage) stage.style.visibility = '';
+    loader.remove();
+    root.classList.remove('intro');
+    try { sessionStorage.setItem('tawel_opened', '1'); } catch { /* storage off: it simply plays again */ }
+  }
+}
+
+// -------------------------------------------------------------------- Boot
+// Every storefront page runs through here: draw the chrome, stop at the lock
+// screen if the owner has locked the site, otherwise let the page render.
+async function bootPage(render) {
+  renderFooter();
+  renderHeader();
+  try {
+    if (await isSiteLocked()) {
+      await renderLockScreen();
+      return;
+    }
+    if (render) await render();
+    applySiteContent();
+    initMotion();
+  } finally {
+    kernDisplay();
+    await stylesReady();
+    document.body.style.visibility = 'visible';
+    await openSite();
+  }
+}

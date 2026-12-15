@@ -11,10 +11,11 @@ tailwind.config = {
         ivory: '#F6F2EC',
         blush: '#CAAAAA',
         gold: '#E99F00',
+        emerald: '#009B77',
       },
       fontFamily: {
-        display: ['"Playfair Display"', 'serif'],
-        sans: ['"Montserrat"', 'sans-serif'],
+        display: ['"Bodoni Moda"', '"Playfair Display"', 'serif'],
+        sans: ['"Jost"', '"Montserrat"', 'sans-serif'],
         body: ['"Inter"', 'sans-serif'],
       },
       letterSpacing: {

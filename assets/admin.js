@@ -17,8 +17,8 @@ function slugify(str) {
 const IMAGE_LABELS = {
   'images.wordmark': 'Logo (wordmark)',
   'images.gold_star': 'Gold star mark',
-  'images.lifestyle_seated': 'Homepage photo — seated',
-  'images.lifestyle_back': 'Homepage photo — back',
+  'images.lifestyle_seated': 'Homepage — hero photo (fills the first screen, landscape works best)',
+  'images.lifestyle_back': 'Homepage — “Curated for the life you love” photo',
   'images.about_photo': 'About page — photo',
   'images.lock_logo': 'Locked page — logo',
   'images.lock_tagline': 'Locked page — tagline',

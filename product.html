@@ -2,163 +2,147 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <style>body{visibility:hidden}</style>
-<title id="page-title">Product — Tawel Style</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="assets/tailwind-config.js"></script>
-<link rel="stylesheet" href="assets/style.css" />
+<title>Tawel Style</title>
+<link rel="icon" type="image/png" href="assets/img/cursor/star-64.png" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" />
+<link rel="preconnect" href="https://gnbmbvsumegybmuqvbkn.supabase.co" crossorigin />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Inter:wght@400;500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'" />
+<script defer src="https://cdn.tailwindcss.com"></script>
+<script defer src="assets/tailwind-config.js"></script>
+<link rel="preload" as="image" href="brand_assets/wordmark-bordeaux-1600.webp" />
+<link rel="stylesheet" href="assets/house.css" />
+<script>
+  // The full opening plays when the site is first opened (or reloaded), not on
+  // every click through it. See openSite() in assets/main.js.
+  try {
+    var nav = performance.getEntriesByType('navigation')[0];
+    if (!sessionStorage.getItem('tawel_opened') || (nav && nav.type === 'reload')) document.documentElement.classList.add('intro');
+  } catch (e) {}
+</script>
 </head>
-<body class="bg-ivory text-ink font-body">
+<body>
 
-<main class="pt-32 pb-28 px-6 md:px-10">
-  <div id="product-root" class="max-w-7xl mx-auto"></div>
+<div id="loader" role="status" aria-label="Loading Tawel Style">
+  <div class="loader-field"></div>
+  <div class="loader-mark"><img class="wordmark" src="brand_assets/wordmark-bordeaux-1600.webp" alt="" /><span class="nib"><img src="assets/img/cursor/star-64.png" alt="" /></span></div>
+</div>
 
-  <div id="not-found" class="hidden max-w-xl mx-auto text-center py-20">
-    <p class="label text-[11px] text-bordeaux mb-4">Not found</p>
-    <h1 class="font-display text-[28px] mb-6">We couldn't find that piece.</h1>
-    <a href="shop.html" class="label text-[11px] underline-grow text-bordeaux">Back to the collection</a>
+<main class="page">
+  <div id="product-root"></div>
+
+  <div id="not-found" class="hidden px-[var(--gutter)] py-28">
+    <h1 class="display display-lg mb-8">We couldn't find that piece.</h1>
+    <a href="shop.html" class="link caps">Back to the collection</a>
   </div>
 
-  <section id="related-section" class="max-w-7xl mx-auto mt-28 hidden">
-    <div class="flex items-end justify-between mb-10 border-b border-blush pb-4">
-      <h2 class="label text-[11px] text-bordeaux">You may also like</h2>
-    </div>
-    <div id="related-grid" class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-12"></div>
+  <section id="related-section" class="hidden pt-[var(--section)]" aria-labelledby="related-title">
+    <h2 id="related-title" class="display display-md px-[var(--gutter)] pb-6">You may also like</h2>
+    <div id="related-grid" class="pieces"></div>
   </section>
 </main>
 
 <div id="site-footer"></div>
 
-<script src="assets/vendor/anime.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-client.js"></script>
 <script src="assets/products.js"></script>
 <script src="assets/site-content.js"></script>
 <script src="assets/main.js"></script>
 <script>
-  renderFooter();
-  renderIconDock();
-  renderHeaderDivider();
+  bootPage(async () => {
+    await loadProducts();
 
-  (async () => {
-  if (await isSiteLocked()) {
-    await renderLockScreen();
-    document.body.style.visibility = 'visible';
-    return;
-  }
+    const product = getProductById(new URLSearchParams(location.search).get('id'));
+    if (!product) {
+      document.getElementById('not-found').classList.remove('hidden');
+      return;
+    }
 
-  await loadProducts();
+    document.title = `${product.name} — Tawel Style`;
+    const { piece, tone } = splitName(product);
+    const tones = PRODUCTS.filter((p) => splitName(p).piece === piece);
+    const soldOut = isSoldOut(product);
+    const maxQty = product.stock === null || product.stock === undefined ? Infinity : Number(product.stock);
 
-  const params = new URLSearchParams(location.search);
-  const product = getProductById(params.get('id'));
-  const root = document.getElementById('product-root');
+    document.getElementById('product-root').innerHTML = `
+      <div class="pdp">
+        ${productPicture(product, '(min-width: 900px) 58vw, 100vw', 'fetchpriority="high"').replace('class="pic', 'class="pdp-media pic')}
+        <div class="pdp-info">
+          <h1 class="display display-md">${esc(piece)}</h1>
+          <p class="mt-3 text-[16px] tabular-nums">${formatPrice(product.price)}</p>
 
-  if (!product) {
-    document.getElementById('not-found').classList.remove('hidden');
-  } else {
-    document.getElementById('page-title').textContent = `${product.name} — Tawel Style`;
+          ${tone ? `
+            <p class="mt-9 mb-3 text-[14px]">${esc(tone)}</p>
+            ${tones.length > 1 ? `<div class="tones">${tones.map((p) => `
+              <a href="product.html?id=${encodeURIComponent(p.id)}" aria-label="${esc(splitName(p).tone)}" ${p === product ? 'aria-current="true"' : ''}><div class="pic">${p.image ? picture(p.image, '', '62px') : ''}</div></a>`).join('')}</div>` : ''}
+          ` : ''}
 
-    root.innerHTML = `
-      <div class="grid md:grid-cols-2 gap-12 md:gap-20">
-        <div id="hero-plate">${mediaMarkup(product, 'aspect-[4/5]')}</div>
-        <div class="md:py-6">
-          <p class="label text-[11px] text-bordeaux mb-4">${product.category}</p>
-          <h1 class="font-display text-[30px] md:text-[38px] leading-tight mb-4">${product.name}</h1>
-          <p class="text-[17px] text-ink/80 mb-8">${formatPrice(product.price)}</p>
-          <p class="text-[15px] leading-[1.8] text-ink/80 max-w-[48ch] mb-10">${product.description}</p>
-
-          ${isSoldOut(product) ? `
-            <p class="label text-[11px] text-ivory bg-ink/80 px-4 py-3 inline-block mb-6">Sold out</p>
-            <p class="text-[13px] text-ink/60 max-w-[40ch]">This piece is out of stock for now — check back soon, or explore the rest of the collection.</p>
+          ${soldOut ? `
+            <p class="mt-9 caps">Sold out</p>
+            <p class="prose-house soft mt-2 mb-12">This piece is out of stock for now. Check back soon, or explore the rest of the collection.</p>
           ` : `
-          <form id="add-form">
-            <p class="label text-[10px] text-ink/60 mb-3">Size</p>
-            <div id="size-options" class="flex flex-wrap gap-2 mb-8"></div>
-
-            <p class="label text-[10px] text-ink/60 mb-3">Quantity</p>
-            <div class="flex items-center gap-4 mb-10">
-              <button type="button" id="qty-minus" class="w-8 h-8 border border-blush hover:border-bordeaux transition-colors" aria-label="Decrease quantity">–</button>
-              <span id="qty-value" class="w-6 text-center text-[14px]">1</span>
-              <button type="button" id="qty-plus" class="w-8 h-8 border border-blush hover:border-bordeaux transition-colors" aria-label="Increase quantity">+</button>
-            </div>
-
-            <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors w-full md:w-auto">
-              Add to cart
-            </button>
-            <p id="added-msg" class="hidden text-[13px] text-bordeaux mt-4">Added to your cart. <a href="cart.html" class="underline-grow">View cart →</a></p>
-          </form>
+            <form id="add-form" class="mt-9 mb-12">
+              <fieldset>
+                <legend class="mb-3 text-[14px]">Size</legend>
+                <div class="sizes">${product.sizes.map((size, i) => `<label><input type="radio" name="size" value="${esc(size)}" ${i === 0 ? 'checked' : ''} /><span class="text-[14px]">${esc(size)}</span></label>`).join('')}</div>
+              </fieldset>
+              <div class="flex items-stretch gap-3 mt-5">
+                <div class="qty">
+                  <button type="button" data-step="-1" aria-label="One fewer" disabled>−</button>
+                  <output id="qty-value" aria-label="Quantity">1</output>
+                  <button type="button" data-step="1" aria-label="One more" ${maxQty <= 1 ? 'disabled' : ''}>+</button>
+                </div>
+                <button type="submit" class="btn caps flex-1 !px-4">Add to bag</button>
+              </div>
+            </form>
           `}
+
+          <details class="fold" open>
+            <summary class="caps">Details<i></i></summary>
+            <div>${esc(product.description)}</div>
+          </details>
+          <details class="fold" id="shipping">
+            <summary class="caps">Shipping and returns<i></i></summary>
+            <div data-content-key="contact.shipping_note">Complimentary returns within 14 days of delivery.</div>
+          </details>
+          <details class="fold">
+            <summary class="caps">Client care<i></i></summary>
+            <div>Questions about fit or an order? <a href="contact.html" class="underline underline-offset-4 hover:text-bordeaux active:opacity-60">Write to us</a>.</div>
+          </details>
         </div>
-      </div>
-    `;
+      </div>`;
 
-    if (!isSoldOut(product)) {
-      const sizeWrap = document.getElementById('size-options');
-      let selectedSize = product.sizes[0];
-      product.sizes.forEach((size, i) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.textContent = size;
-        btn.className = `label text-[11px] px-4 py-2 border transition-colors ${i === 0 ? 'border-bordeaux text-bordeaux' : 'border-blush text-ink/70 hover:border-bordeaux'}`;
-        btn.addEventListener('click', () => {
-          selectedSize = size;
-          [...sizeWrap.children].forEach((c) => c.className = 'label text-[11px] px-4 py-2 border border-blush text-ink/70 hover:border-bordeaux transition-colors');
-          btn.className = 'label text-[11px] px-4 py-2 border border-bordeaux text-bordeaux transition-colors';
-        });
-        sizeWrap.appendChild(btn);
-      });
+    initZoom(document.querySelector('.pdp-media'));
 
-      let qty = 1;
+    if (!soldOut) {
+      const form = document.getElementById('add-form');
       const qtyValue = document.getElementById('qty-value');
-      document.getElementById('qty-minus').addEventListener('click', () => {
-        qty = Math.max(1, qty - 1);
+      const [fewer, more] = form.querySelectorAll('[data-step]');
+      let qty = 1;
+      [fewer, more].forEach((btn) => btn.addEventListener('click', () => {
+        qty = Math.min(maxQty, Math.max(1, qty + Number(btn.dataset.step)));
         qtyValue.textContent = qty;
-      });
-      document.getElementById('qty-plus').addEventListener('click', () => {
-        qty += 1;
-        qtyValue.textContent = qty;
-      });
-
-      document.getElementById('add-form').addEventListener('submit', (e) => {
+        fewer.disabled = qty <= 1;
+        more.disabled = qty >= maxQty;
+      }));
+      form.addEventListener('submit', (e) => {
         e.preventDefault();
-        addToCart(product.id, selectedSize, qty);
-        document.getElementById('added-msg').classList.remove('hidden');
+        addToCart(product.id, new FormData(form).get('size'), qty);
+        openBag();
       });
     }
 
-    const related = PRODUCTS.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
+    // The other tones are already offered above, so lead with other pieces.
+    const related = PRODUCTS.filter((p) => p !== product).sort((a, b) => tones.includes(a) - tones.includes(b)).slice(0, 3);
     if (related.length) {
       document.getElementById('related-section').classList.remove('hidden');
-      const relatedGrid = document.getElementById('related-grid');
-      related.forEach((p) => {
-        relatedGrid.insertAdjacentHTML('beforeend', `
-          <a href="product.html?id=${p.id}" class="group block">
-            ${mediaMarkup(p, 'aspect-[4/5] mb-4')}
-            <p class="text-[13px] leading-snug mb-1 group-hover:text-bordeaux transition-colors">${p.name}</p>
-            <p class="text-[13px] text-ink/60">${formatPrice(p.price)}</p>
-          </a>
-        `);
-      });
+      document.getElementById('related-grid').innerHTML = related.map(pieceMarkup).join('');
     }
-  }
-
-  initPlates();
-
-  if (product && window.anime) {
-    const heroPaths = document.querySelectorAll('#hero-plate svg path');
-    if (heroPaths.length) {
-      const drawables = anime.svg.createDrawable(heroPaths);
-      anime.animate(drawables, {
-        draw: ['0 0', '0 1'],
-        ease: 'inOutQuad',
-        duration: 1400,
-        delay: anime.stagger(200),
-      });
-    }
-  }
-  document.body.style.visibility = 'visible';
-  })();
+  });
 </script>
 </body>
 </html>

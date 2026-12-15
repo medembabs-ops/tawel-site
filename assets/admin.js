@@ -407,6 +407,7 @@ function productCardHtml(product) {
           <span class="label text-[10px] text-ink/60 block mb-1">Description</span>
           <textarea rows="2" data-field="description" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white">${escapeHtml(product.description || '')}</textarea>
         </label>
+        <p class="text-[13px] text-bordeaux sm:col-span-2" data-role="save-problem" role="alert"></p>
       </div>
       <div class="flex md:flex-col gap-2 justify-end">
         <button type="button" data-action="save" class="label text-[10px] bg-bordeaux text-ivory px-4 py-2 hover:bg-bordeaux-dark transition-colors">Save</button>
@@ -430,6 +431,29 @@ function readCardFields(card) {
     sizes: card.querySelector('[data-field="sizes"]').value.split(',').map((s) => s.trim()).filter(Boolean),
     description: card.querySelector('[data-field="description"]').value.trim(),
   };
+}
+
+// Paid orders lower stock while this page is open, so a save must not write
+// back the number the page loaded with. Stock is only sent when the owner
+// changed it, and then only if nothing has sold since; otherwise nothing is
+// saved, what they typed stays put, and they're told the current number.
+// Returns an error message, or '' once saved.
+async function updateProduct(id, { stock, ...fields }) {
+  const product = products.find((p) => p.id === id);
+  const shownStock = product.stock ?? null;
+  const stockChanged = stock !== shownStock;
+
+  let update = supabaseClient.from('products').update(stockChanged ? { ...fields, stock } : fields).eq('id', id);
+  if (stockChanged) update = shownStock === null ? update.is('stock', null) : update.eq('stock', shownStock);
+  const { data: saved, error } = await update.select('id');
+  if (error) return `Save failed: ${error.message}`;
+  if (saved.length) return '';
+
+  const { data: current, error: readError } = await supabaseClient.from('products').select('stock').eq('id', id).maybeSingle();
+  if (readError) return `Save failed: ${readError.message}`;
+  if (!current) return 'Not saved: this product no longer exists.';
+  product.stock = current.stock;
+  return `Not saved: stock for "${fields.name}" is now ${current.stock ?? 'untracked'}, it was ${shownStock ?? 'untracked'} when you opened this page. Check the stock number, then save again.`;
 }
 
 async function loadProductsPanel() {
@@ -593,14 +617,18 @@ productsList.addEventListener('click', async (e) => {
     const imagePreview = card.querySelector('[data-role="image-preview"]').getAttribute('src');
     const image = imagePreview.startsWith('https://placehold.co') ? null : imagePreview;
 
-    const { error } = isNew
-      ? await supabaseClient.from('products').insert({ id, ...fields, image })
-      : await supabaseClient.from('products').update({ ...fields, image }).eq('id', existingId);
+    let problem;
+    if (isNew) {
+      const { error } = await supabaseClient.from('products').insert({ id, ...fields, image });
+      problem = error ? `Save failed: ${error.message} — try a different name, that id may already exist.` : '';
+    } else {
+      problem = await updateProduct(existingId, { ...fields, image });
+    }
 
-    productsStatus.textContent = error
-      ? `Save failed: ${error.message}${isNew ? ' — try a different name, that id may already exist.' : ''}`
-      : `Saved "${fields.name}".`;
-    if (!error) await loadProductsPanel();
+    // Shown on the card itself: the status line is below the whole list.
+    card.querySelector('[data-role="save-problem"]').textContent = problem;
+    productsStatus.textContent = problem || `Saved "${fields.name}".`;
+    if (!problem) await loadProductsPanel();
   }
 
   if (action === 'delete') {

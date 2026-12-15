@@ -16,7 +16,11 @@ has enabled USD payments for the business before going live.
    [the Paystack checkout migration](supabase/migrations/20261209_paystack_checkout.sql).
    Run the migration immediately before deploying the updated Worker, as it
    removes browser access to create orders.
-3. Deploy the updated `main` branch through the existing Cloudflare Worker build
+3. In the same editor, run
+   [the paid order stock migration](supabase/migrations/20261215_paid_order_stock.sql).
+   It must be in place before the updated Worker is deployed. Without it, the
+   Worker cannot mark orders paid, and Paystack keeps retrying the webhook.
+4. Deploy the updated `main` branch through the existing Cloudflare Worker build
    connection, if configured. For a manual deployment, run `npx wrangler deploy`
    from the repository root while signed in to the correct Cloudflare account.
 
@@ -41,6 +45,14 @@ has enabled USD payments for the business before going live.
    mode. The Worker uses signed events from the API secret until you configure
    the dedicated webhook secret. [Paystack webhooks](https://paystack.com/docs/payments/webhooks/)
 
+### Stock
+
+A paid order lowers the stock of each piece in it, once per order. Pieces with
+an empty stock field are untracked and stay that way. If a piece sells out
+while a customer is paying, the order is still marked paid, stock stops at 0,
+and the order shows **Oversold** in the admin with the pieces that are short.
+Restock the piece or refund the customer in Paystack.
+
 ### Test and verify
 
 Use `sk_test_` on a separate Cloudflare Worker, with that Worker's test webhook
@@ -51,7 +63,10 @@ URL. You can deploy a separate Worker from the release branch with
 Use Paystack's test payment details at checkout. Confirm the displayed USD amount,
 the return-page confirmation, and a `PAID` test order in admin. Make a second
 test payment and close the Paystack tab before returning to confirm that webhook
-delivery alone can mark it paid. Verify successful webhook delivery in Paystack.
+delivery alone can mark it paid. Test payments use the same products as the live
+shop and lower their stock too. Give the test piece a stock number first, confirm
+that each paid order lowers it once, then set the stock back. Verify successful
+webhook delivery in Paystack.
 Then set the live Worker's secret to `sk_live_` and save the live webhook URL.
 [Paystack test payments](https://paystack.com/docs/payments/test-payments/)
 

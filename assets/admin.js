@@ -294,6 +294,7 @@ function orderRowHtml(order) {
       <div class="flex-1 min-w-0">
         <p class="text-[13px] truncate">${escapeHtml(order.customer_name)} — <span class="text-ink/60">${escapeHtml(order.customer_email)}</span></p>
         <p class="text-[11px] text-ink/50 mt-1">${escapeHtml(order.reference)} · ${date}${order.paystack_mode === 'test' ? ' · Paystack test' : ''}</p>
+        ${order.oversold ? `<p class="text-[12px] text-bordeaux mt-1">Oversold: ${order.oversold.map(({ name, qty }) => `${escapeHtml(name)} (${qty} short)`).join(', ')}</p>` : ''}
       </div>
       <p class="text-[14px] font-medium flex-shrink-0">${order.currency === 'USD' ? formatCurrency(order.amount) : escapeHtml(order.currency) + ' ' + Number(order.amount).toLocaleString('en-US')}</p>
       ${action}

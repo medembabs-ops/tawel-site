@@ -53,7 +53,8 @@ has enabled USD payments for the business before going live.
    deployments. Keep secret values out of GitHub and chat.
    [Vercel environment variables](https://vercel.com/docs/environment-variables)
 3. In the same Paystack mode, set the **Webhook URL** to
-   `https://tawelstyle.com/api/paystack/webhook` for live checkout, or
+   `https://www.tawelstyle.com/api/paystack/webhook` for live checkout. Keep the
+   `www`, as the address without it redirects. Use
    `https://tawel-site.vercel.app/api/paystack/webhook` for testing. Preview
    addresses need a Vercel login, so Paystack cannot reach them.
    The checkout supplies the customer return URL automatically.

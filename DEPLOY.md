@@ -1,8 +1,13 @@
 # Tawel Style deployment
 
-## Paystack on Cloudflare Workers
+## Storefront and Paystack on Vercel
 
-The storefront runs on the `tawel-site` Worker defined in `wrangler.jsonc`.
+The storefront runs on the `tawel-site` Vercel project, configured in
+`vercel.json`. Vercel serves the public pages from `dist`, and
+`api/paystack/[action].js` runs the checkout code in `worker/index.js`.
+The same code can still be deployed to Cloudflare with `wrangler.jsonc`.
+`tawelstyle.com` stays on Cloudflare until the domain is moved, as described below.
+
 Checkout uses the USD prices in the product catalogue. Confirm that Paystack
 has enabled USD payments for the business before going live.
 [Paystack USD requirements](https://support.paystack.com/en/articles/2130690)
@@ -20,9 +25,20 @@ has enabled USD payments for the business before going live.
    [the paid order stock migration](supabase/migrations/20261215_paid_order_stock.sql).
    It must be in place before the updated Worker is deployed. Without it, the
    Worker cannot mark orders paid, and Paystack keeps retrying the webhook.
-4. Deploy the updated `main` branch through the existing Cloudflare Worker build
-   connection, if configured. For a manual deployment, run `npx wrangler deploy`
-   from the repository root while signed in to the correct Cloudflare account.
+4. From the repository root, run `vercel deploy --prod` while signed in to the
+   Vercel account that owns the project. Run `vercel deploy` for a preview, which
+   only people with access to the Vercel project can open.
+
+### Move tawelstyle.com to Vercel
+
+1. Finish the release, secrets and test steps on `tawel-site.vercel.app` first.
+2. In Vercel, open **tawel-site → Settings → Domains** and add `tawelstyle.com`
+   and `www.tawelstyle.com`. Note the DNS records Vercel asks for.
+3. In Cloudflare, remove both domains from the `tawel-site` Worker under
+   **Settings → Domains & Routes**. Then add Vercel's records under **DNS**, set
+   to **DNS only**.
+4. When Vercel shows both domains as valid, check the site and make one payment.
+   To go back, remove the records and add the domains to the Worker again.
 
 ### Secrets and webhook
 
@@ -30,18 +46,19 @@ has enabled USD payments for the business before going live.
    configuration** (called **Settings → API Keys & Webhooks** on the old
    dashboard). Copy the **Secret Key** for the mode you are setting up.
    [Paystack API keys](https://paystack.com/docs/developer-tools/api-keys/)
-2. In Cloudflare, open **Workers & Pages → tawel-site → Settings → Variables
-   and Secrets**. Add or edit `PAYSTACK_SECRET_KEY`, choose **Secret**, paste
-   the value, and deploy. Confirm `SUPABASE_SERVICE_ROLE_KEY` is also set as a
-   Secret, using the existing Supabase project’s `service_role` key.
-   The hosted checkout uses the server key. Keep secret values out of GitHub
-   and chat. [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+2. In Vercel, open **tawel-site → Settings → Environment Variables**. For the
+   **Production** environment, add `PAYSTACK_SECRET_KEY` and
+   `SUPABASE_SERVICE_ROLE_KEY`, the existing Supabase project’s `service_role`
+   key. Mark both as **Sensitive**, then deploy again, as changes only apply to new
+   deployments. Keep secret values out of GitHub and chat.
+   [Vercel environment variables](https://vercel.com/docs/environment-variables)
 3. In the same Paystack mode, set the **Webhook URL** to
    `https://tawelstyle.com/api/paystack/webhook` for live checkout, or
-   `https://<test-worker-host>/api/paystack/webhook` for the test Worker.
+   `https://tawel-site.vercel.app/api/paystack/webhook` for testing. Preview
+   addresses need a Vercel login, so Paystack cannot reach them.
    The checkout supplies the customer return URL automatically.
 4. If you generate a webhook signing secret in Paystack, add its `whsec_`
-   value as the Cloudflare Secret `PAYSTACK_WEBHOOK_SECRET` for the matching
+   value as `PAYSTACK_WEBHOOK_SECRET` in Vercel for the matching
    mode. The Worker uses signed events from the API secret until you configure
    the dedicated webhook secret. [Paystack webhooks](https://paystack.com/docs/payments/webhooks/)
 
@@ -55,9 +72,8 @@ Restock the piece or refund the customer in Paystack.
 
 ### Test and verify
 
-Use `sk_test_` on a separate Cloudflare Worker, with that Worker's test webhook
-URL. You can deploy a separate Worker from the release branch with
-`npx wrangler deploy --name tawel-site-paystack-test`. Test orders are labelled
+Before moving the domain, use the `sk_test_` key in Vercel with the test webhook
+URL above, and test on `tawel-site.vercel.app`. Test orders are labelled
 `Paystack test` in the Tawel admin and excluded from analytics.
 
 Use Paystack's test payment details at checkout. Confirm the displayed USD amount,
@@ -67,7 +83,7 @@ delivery alone can mark it paid. Test payments use the same products as the live
 shop and lower their stock too. Give the test piece a stock number first, confirm
 that each paid order lowers it once, then set the stock back. Verify successful
 webhook delivery in Paystack.
-Then set the live Worker's secret to `sk_live_` and save the live webhook URL.
+Then change the Vercel key to `sk_live_`, deploy again, and save the live webhook URL.
 [Paystack test payments](https://paystack.com/docs/payments/test-payments/)
 
 Run the local integration tests with `npm test`.

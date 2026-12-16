@@ -6,7 +6,7 @@ The storefront runs on the `tawel-site` Vercel project, configured in
 `vercel.json`. Vercel serves the public pages from `dist`, and
 `api/paystack/[action].js` runs the checkout code in `worker/index.js`.
 The same code can still be deployed to Cloudflare with `wrangler.jsonc`.
-`tawelstyle.com` stays on Cloudflare until the domain is moved, as described below.
+`www.tawelstyle.com` is served by Vercel.
 
 Checkout uses the USD prices in the product catalogue. Confirm that Paystack
 has enabled USD payments for the business before going live.
@@ -29,17 +29,6 @@ has enabled USD payments for the business before going live.
    Vercel account that owns the project. Run `vercel deploy` for a preview, which
    only people with access to the Vercel project can open.
 
-### Move tawelstyle.com to Vercel
-
-1. Finish the release, secrets and test steps on `tawel-site.vercel.app` first.
-2. In Vercel, open **tawel-site → Settings → Domains** and add `tawelstyle.com`
-   and `www.tawelstyle.com`. Note the DNS records Vercel asks for.
-3. In Cloudflare, remove both domains from the `tawel-site` Worker under
-   **Settings → Domains & Routes**. Then add Vercel's records under **DNS**, set
-   to **DNS only**.
-4. When Vercel shows both domains as valid, check the site and make one payment.
-   To go back, remove the records and add the domains to the Worker again.
-
 ### Secrets and webhook
 
 1. In Paystack, select the right business and open **Developers → API
@@ -53,10 +42,9 @@ has enabled USD payments for the business before going live.
    deployments. Keep secret values out of GitHub and chat.
    [Vercel environment variables](https://vercel.com/docs/environment-variables)
 3. In the same Paystack mode, set the **Webhook URL** to
-   `https://www.tawelstyle.com/api/paystack/webhook` for live checkout. Keep the
-   `www`, as the address without it redirects. Use
-   `https://tawel-site.vercel.app/api/paystack/webhook` for testing. Preview
-   addresses need a Vercel login, so Paystack cannot reach them.
+   `https://www.tawelstyle.com/api/paystack/webhook`, for both test and live
+   checkout. Keep the `www`: `tawelstyle.com` and `tawel-site.vercel.app` redirect
+   to it. Preview addresses need a Vercel login, so Paystack cannot reach them.
    The checkout supplies the customer return URL automatically.
 4. If you generate a webhook signing secret in Paystack, add its `whsec_`
    value as `PAYSTACK_WEBHOOK_SECRET` in Vercel for the matching
@@ -73,8 +61,8 @@ Restock the piece or refund the customer in Paystack.
 
 ### Test and verify
 
-Before moving the domain, use the `sk_test_` key in Vercel with the test webhook
-URL above, and test on `tawel-site.vercel.app`. Test orders are labelled
+Before opening the shop, use the `sk_test_` key in Vercel with the webhook URL
+above, and test on `www.tawelstyle.com`. Test orders are labelled
 `Paystack test` in the Tawel admin and excluded from analytics.
 
 Use Paystack's test payment details at checkout. Confirm the displayed USD amount,

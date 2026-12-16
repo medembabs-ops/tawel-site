@@ -208,10 +208,18 @@ input[type='text'], input[type='email'], input[type='search'], textarea { cursor
   z-index: -1;
   background: var(--white);
   border-bottom: 1px solid var(--rule);
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s ease, background-color 0.3s ease, border-color 0.3s ease;
 }
 .site-header.is-over { color: var(--white); }
-.site-header.is-over::before { opacity: 0; }
+.site-header.is-over::before {
+  opacity: 0;
+  background: rgba(26, 19, 21, 0.45);
+  border-color: transparent;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+/* The hero's own text is passing underneath. */
+.site-header.is-over.is-frosted::before { opacity: 1; }
 .site-header .brand {
   position: absolute;
   left: 50%;

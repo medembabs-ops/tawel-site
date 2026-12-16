@@ -238,6 +238,7 @@ function renderHeader() {
     const overHero = hero && !menuOpen && hero.getBoundingClientRect().bottom > header.offsetHeight;
     header.classList.toggle('is-over', Boolean(overHero));
     if (!hero) return;
+    header.classList.toggle('is-frosted', hero.querySelector('.hero-foot').getBoundingClientRect().top < header.offsetHeight + 24);
     const vw = document.documentElement.clientWidth;
     const small = vw >= 900 ? 260 : 176;
     const big = vw >= 900 ? Math.min(vw * 0.54, window.innerHeight * 0.9, 1100) : vw * 0.88;

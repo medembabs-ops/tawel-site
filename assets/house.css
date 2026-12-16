@@ -7,7 +7,7 @@
   --bordeaux: #63010F;
   --bordeaux-dark: #43000A;
   --gold: #E99F00;
-  --emerald: #009B77;
+  --emerald: #0A4A28;
   --ink: #1A1315;
   --ink-soft: #5C5254;
   --ivory: #F6F2EC;
@@ -638,7 +638,7 @@ dialog.sheet[open] { transform: none; }
     .colour-bands { height: 320svh; overflow: visible; view-timeline: --colours block; }
     .colour-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
     .colour-stage .colour-band { position: absolute; inset: 0; align-items: flex-end; min-height: 0; padding-bottom: clamp(24px, 3.4vw, 52px); transform: none; transition: none; }
-    .colour-stage .colour-mark { position: absolute; left: 50%; top: calc(50% + var(--header-h) / 2); width: min(78vw, 980px); max-width: none; translate: -50% -50%; animation: sign linear both; animation-timeline: --colours; animation-range: entry 55% contain 12%; }
+    .colour-stage .colour-mark { position: absolute; left: 50%; top: calc(50% + var(--header-h) / 2); width: clamp(260px, 42vw, 600px); max-width: none; translate: -50% -50%; animation: sign linear both; animation-timeline: --colours; animation-range: entry 55% contain 12%; }
     .colour-stage .colour-band:nth-child(n + 2) { animation: colour-rise linear both; animation-timeline: --colours; }
     .colour-stage .colour-band:nth-child(2) { animation-range: contain 20% contain 50%; }
     .colour-stage .colour-band:nth-child(3) { animation-range: contain 62% contain 92%; }

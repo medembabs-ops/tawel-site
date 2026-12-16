@@ -11,7 +11,7 @@ tailwind.config = {
         ivory: '#F6F2EC',
         blush: '#CAAAAA',
         gold: '#E99F00',
-        emerald: '#009B77',
+        emerald: '#0A4A28',
       },
       fontFamily: {
         display: ['"Bodoni Moda"', '"Playfair Display"', 'serif'],

@@ -21,3 +21,7 @@ worker
 .dev.vars*
 .env*
 test
+api
+vercel.json
+.vercel
+dist

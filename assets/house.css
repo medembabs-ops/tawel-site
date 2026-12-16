@@ -43,10 +43,6 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The star cursor is part of the house. Text fields keep the caret. */
-*, *::before, *::after { cursor: url('img/cursor/star-32.png') 16 16, auto !important; }
-input[type='text'], input[type='email'], input[type='search'], textarea { cursor: text !important; }
-
 ::selection { background: var(--bordeaux); color: var(--white); }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 
@@ -524,8 +520,25 @@ dialog.sheet[open] { transform: none; }
 .field input:focus, .field textarea:focus { border-color: var(--bordeaux); box-shadow: 0 1px 0 var(--bordeaux); }
 
 /* ---------- The house ---------- */
+.house-open h1 { padding: clamp(48px, 12vw, 96px) var(--gutter); color: var(--bordeaux); font-size: clamp(40px, 5.2vw, 92px); }
+.house-open .pic { aspect-ratio: 4 / 5; }
+@media (min-width: 900px) {
+  .house-open { display: grid; grid-template-columns: 54fr 46fr; min-height: calc(100svh - var(--header-h)); }
+  .house-open h1 { align-self: end; padding: 64px clamp(40px, 5vw, 96px) clamp(40px, 5vw, 80px) var(--gutter); }
+  .house-open .pic { aspect-ratio: auto; min-height: 560px; }
+}
+
+.house-story { padding: var(--section) var(--gutter); text-align: center; }
+.house-story p { max-width: 31em; margin-inline: auto; font-size: clamp(22px, 2.35vw, 38px); line-height: 1.38; letter-spacing: -0.015em; text-wrap: pretty; }
+.house-quote { max-width: 11em; margin-inline: auto; padding: 0 var(--gutter) clamp(56px, 7vw, 112px); text-align: center; }
+.house-close { display: flex; justify-content: center; padding: clamp(72px, 9vw, 136px) var(--gutter) 0; }
+
+/* Three stripes, each signed. Where scrolling can drive them (see "Scroll")
+   they become one signature with the colours passing through it. */
 .colour-bands { overflow: hidden; }
-.colour-band { display: flex; align-items: center; padding: 0 var(--gutter); min-height: clamp(116px, 17vw, 260px); }
+.colour-band { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--gutter); min-height: clamp(116px, 17vw, 260px); }
+.colour-mark { width: clamp(120px, 26vw, 420px); aspect-ratio: 5.288; object-fit: cover; }
+.wordmark-ink { filter: brightness(0); }
 
 /* ---------- Vault ---------- */
 .vault-grid { display: grid; gap: 2px; }
@@ -585,6 +598,10 @@ dialog.sheet[open] { transform: none; }
 .m-wait.rise { clip-path: inset(0 0 100% 0); transform: translateY(0.45em); }
 .m-in.rise { clip-path: inset(-0.1em -0.1em -0.25em -0.1em); transition: clip-path 0.9s var(--ease-out), transform 0.9s var(--ease-out); }
 
+.rise-words .word { display: inline-block; }
+.m-wait.rise-words .word { opacity: 0; transform: translateY(0.5em); }
+.m-in.rise-words .word { transition: opacity 0.7s ease, transform 0.9s var(--ease-out); transition-delay: calc(var(--i) * 45ms); }
+
 /* The house colours and the footer's stripe pull across like the menu. */
 .m-wait .colour-band { transform: translateX(-101%); }
 .m-wait .colour-band:nth-child(even) { transform: translateX(101%); }
@@ -602,11 +619,11 @@ dialog.sheet[open] { transform: none; }
     .hero > img { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 100svh; }
     @keyframes drift { to { translate: 0 16%; } }
 
-    /* The manifesto inks in word by word at reading pace. */
-    .manifesto p { view-timeline: --manifesto block; }
-    .manifesto .word {
+    /* The manifesto and the house story ink in word by word at reading pace. */
+    .manifesto p, .ink-words { view-timeline: --reading block; }
+    .manifesto .word, .ink-words .word {
       animation: ink-in linear both;
-      animation-timeline: --manifesto;
+      animation-timeline: --reading;
       animation-range: cover calc(22% + var(--w) * 26%) cover calc(30% + var(--w) * 26%);
     }
     @keyframes ink-in { from { opacity: 0.14; } }
@@ -614,6 +631,19 @@ dialog.sheet[open] { transform: none; }
     /* Large photographs travel a little slower than their frames. */
     .travel > img { top: -7%; height: 114%; animation: travel linear both; animation-timeline: view(); }
     @keyframes travel { from { translate: 0 -5%; } to { translate: 0 5%; } }
+
+    /* The house colours hold the screen: the signature is written once, then
+       gold and emerald rise through it. Every layer carries its own copy in
+       the same place, so the mark changes ink exactly at the edge. */
+    .colour-bands { height: 320svh; overflow: visible; view-timeline: --colours block; }
+    .colour-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+    .colour-stage .colour-band { position: absolute; inset: 0; align-items: flex-end; min-height: 0; padding-bottom: clamp(24px, 3.4vw, 52px); transform: none; transition: none; }
+    .colour-stage .colour-mark { position: absolute; left: 50%; top: calc(50% + var(--header-h) / 2); width: min(78vw, 980px); max-width: none; translate: -50% -50%; animation: sign linear both; animation-timeline: --colours; animation-range: entry 55% contain 12%; }
+    .colour-stage .colour-band:nth-child(n + 2) { animation: colour-rise linear both; animation-timeline: --colours; }
+    .colour-stage .colour-band:nth-child(2) { animation-range: contain 20% contain 50%; }
+    .colour-stage .colour-band:nth-child(3) { animation-range: contain 62% contain 92%; }
+    @keyframes sign { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% -2% -10% 0); } }
+    @keyframes colour-rise { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0); } }
   }
 }
 

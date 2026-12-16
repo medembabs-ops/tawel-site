@@ -386,13 +386,13 @@ function kernDisplay() {
 // plays once. The bag, cart and checkout are left still on purpose.
 function splitWords(el) {
   const words = el.textContent.trim().split(/\s+/);
-  el.innerHTML = words.map((word, i) => `<span class="word" style="--w:${(i / Math.max(1, words.length - 1)).toFixed(3)}">${esc(word)}</span>`).join(' ');
+  el.innerHTML = words.map((word, i) => `<span class="word" style="--i:${i};--w:${(i / Math.max(1, words.length - 1)).toFixed(3)}">${esc(word)}</span>`).join(' ');
 }
 
 function initMotion() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  document.querySelectorAll('.manifesto p').forEach(splitWords);
+  document.querySelectorAll('.manifesto p, .ink-words, .rise-words').forEach(splitWords);
 
   const show = (el) => el.classList.replace('m-wait', 'm-in');
   const observer = new IntersectionObserver((entries) => {
@@ -420,7 +420,7 @@ function initMotion() {
     });
   }, { rootMargin: '100% 100%' });
 
-  document.querySelectorAll('main .pic, .rise, .colour-bands, .site-footer').forEach((el) => {
+  document.querySelectorAll('main .pic, .rise, .rise-words, .colour-bands, .site-footer').forEach((el) => {
     if (el.matches('.pdp-media') || el.closest('.bag-line, .tones')) return;
     el.classList.add('m-wait');
     observer.observe(el);
@@ -574,7 +574,7 @@ async function openSite() {
       const pieces = [...document.querySelectorAll('.site-header .hbtn, .site-header .brand, .lock-copy > *, main h1, main .filters, main .prose-house, main .piece, .pdp-info > *, main dl, main form')]
         .filter((el, _, all) => inView(el) && !all.some((other) => other !== el && other.contains(el)));
       // These arrive by falling, so they don't also unroll.
-      pieces.forEach((el) => el.querySelectorAll('.m-wait').forEach((pic) => pic.classList.remove('m-wait')));
+      pieces.forEach((el) => [el, ...el.querySelectorAll('.m-wait')].forEach((part) => part.classList.remove('m-wait')));
       if (stage) stage.style.visibility = 'hidden';
       document.querySelector('.lock .ink-write')?.classList.remove('ink-write');
 

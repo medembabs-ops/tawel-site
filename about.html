@@ -34,30 +34,41 @@
 
 <main class="page">
 
-  <h1 class="display display-xl text-bordeaux max-w-[13em] px-[var(--gutter)] pt-[clamp(56px,8vw,128px)] pb-[clamp(56px,8vw,128px)]" data-content-key="about.hero_headline">This house was founded on a signature long before it was known for a collection.</h1>
-
-  <section class="grid min-[900px]:grid-cols-[7fr_5fr]">
-    <div class="pic travel aspect-[4/5]" id="about-photo"></div>
-    <div class="flex items-end px-[var(--gutter)] min-[900px]:pl-[clamp(40px,6vw,112px)] pt-14 min-[900px]:pt-0">
-      <p class="prose-house text-[16px] leading-[1.8]" data-content-key="about.origin_paragraph">
-        Tawel Style began with a single piece of handwriting — a name, written
-        once, in Bordeaux ink, and never redrawn. Everything the house makes
-        since has been an attempt to earn a place next to that mark: cut with
-        the same restraint, finished with the same patience.
-      </p>
-    </div>
+  <section class="house-open">
+    <h1 class="display rise-words" data-content-key="about.hero_headline">This house was founded on a signature long before it was known for a collection.</h1>
+    <div class="pic travel" id="about-photo"></div>
   </section>
 
-  <section class="pt-[var(--section)]">
-    <h2 class="display display-lg rise max-w-[11em] px-[var(--gutter)] pb-[clamp(48px,6vw,96px)]" data-content-key="about.pull_quote">Three Colours. One Signature. No Second Script.</h2>
+  <section class="house-story">
+    <p class="display ink-words" data-content-key="about.origin_paragraph">
+      Tawel Style began with a single piece of handwriting — a name, written
+      once, in Bordeaux ink, and never redrawn. Everything the house makes
+      since has been an attempt to earn a place next to that mark: cut with
+      the same restraint, finished with the same patience.
+    </p>
+  </section>
+
+  <section>
+    <h2 class="display display-lg rise-words house-quote" data-content-key="about.pull_quote">Three Colours. One Signature. No Second Script.</h2>
     <div class="colour-bands">
-    <div class="colour-band display display-xl bg-bordeaux text-white">Maroon</div>
-    <div class="colour-band display display-xl bg-gold text-ink">Gold</div>
-    <div class="colour-band display display-xl bg-emerald text-white">Emerald</div>
+      <div class="colour-stage">
+        <div class="colour-band bg-bordeaux text-white">
+          <img class="colour-mark wordmark-reversed" src="brand_assets/wordmark-bordeaux-1600.webp" alt="" />
+          <span class="display display-xl">Maroon</span>
+        </div>
+        <div class="colour-band bg-gold text-ink">
+          <img class="colour-mark wordmark-ink" src="brand_assets/wordmark-bordeaux-1600.webp" alt="" />
+          <span class="display display-xl">Gold</span>
+        </div>
+        <div class="colour-band bg-emerald text-white">
+          <img class="colour-mark wordmark-reversed" src="brand_assets/wordmark-bordeaux-1600.webp" alt="" />
+          <span class="display display-xl">Emerald</span>
+        </div>
+      </div>
     </div>
   </section>
 
-  <div class="px-[var(--gutter)] pt-[var(--section)]"><a href="shop.html" class="btn caps">Shop the collection</a></div>
+  <div class="house-close"><a href="shop.html" class="btn caps">Shop the collection</a></div>
 
 </main>
 
@@ -71,7 +82,7 @@
 <script>
   bootPage(() => {
     const photo = SITE_CONTENT['images.about_photo'] || 'assets/img/lifestyle/well-beloved-seated.jpg';
-    document.getElementById('about-photo').innerHTML = picture(photo, 'A Tawel Style polo, worn', '(min-width: 900px) 58vw, 100vw');
+    document.getElementById('about-photo').innerHTML = picture(photo, 'A Tawel Style polo, worn', '(min-width: 900px) 46vw, 100vw', 'fetchpriority="high"');
   });
 </script>
 </body>

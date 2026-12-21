@@ -309,7 +309,7 @@ insert into products (id, name, category, price, sizes, image, description, stoc
   ('wordmark-tank-white', 'Wordmark Tank — White', 'Tops', 68, '{S,M,L,XL}', 'assets/img/products/wordmark-tank-white.png', 'Heavyweight ribbed cotton tank with the house wordmark embroidered in Bordeaux across the chest. White.', 5, '2026-07-31T08:45:04.999424+00:00'),
   ('well-beloved-polo-burgundy', 'Well Beloved Rugby Polo — Burgundy', 'Polos', 148, '{S,M,L,XL}', 'assets/img/products/rugby-polo-burgundy.png', 'Block-striped rugby polo in Bordeaux and white, with the TS monogram and Well Beloved crest embroidered at the chest.', null, '2026-07-31T08:45:04.999424+00:00'),
   ('wordmark-tank-black', 'Wordmark Tank — Black', 'Tops', 68, '{S,M,L,XL}', 'assets/img/products/wordmark-tank-black.png', 'Heavyweight ribbed cotton tank with the house wordmark embroidered in Bordeaux across the chest. Black.', 5, '2026-07-31T08:45:04.999424+00:00'),
-  ('well-beloved-polo-green', 'Well Beloved Rugby Polo — Green', 'Polos', 65000, '{S,M,L,XL}', 'assets/img/products/rugby-polo-green.png', 'Block-striped rugby polo in green and white, with the TS monogram and Well Beloved crest embroidered at the chest.', null, '2026-07-31T08:45:04.999424+00:00')
+  ('well-beloved-polo-green', 'Well Beloved Rugby Polo — Green', 'Polos', 148, '{S,M,L,XL}', 'assets/img/products/rugby-polo-green.png', 'Block-striped rugby polo in green and white, with the TS monogram and Well Beloved crest embroidered at the chest.', null, '2026-07-31T08:45:04.999424+00:00')
 on conflict (id) do nothing;
 
 insert into site_content (key, value) values

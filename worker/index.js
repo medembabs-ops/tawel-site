@@ -42,7 +42,8 @@ async function database(env, table, params = {}, options = {}) {
     ...options,
     headers: {
       apikey: key,
-      Authorization: 'Bearer ' + key,
+      // Older service_role keys are tokens and go here too. sb_secret_ keys must not.
+      ...(key.startsWith('eyJ') && { Authorization: 'Bearer ' + key }),
       'Content-Type': 'application/json',
       Prefer: 'return=minimal',
     },

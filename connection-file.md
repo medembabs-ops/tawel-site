@@ -4,19 +4,14 @@ The site's code is already built to load products and site copy from Supabase (s
 
 ## Steps
 
-1. **Create a free Supabase project** at [supabase.com](https://supabase.com).
+1. **Create a Supabase project** at [supabase.com](https://supabase.com).
 
-2. **Run the schema** — open the project's SQL Editor and run the contents of `supabase/schema.sql` from this repo. This creates the `products` and `site_content` tables, sets up Row Level Security (public read, owner-only write), and seeds the current 6 products plus all the site copy.
+2. **Run the setup file** — open the project's SQL Editor and run the contents of `supabase/schema.sql`. It creates the tables, access rules and photo storage, and fills in the products and site content. A new project does not need the files in `supabase/migrations/`.
 
-3. **Create the image bucket** — Storage → New bucket → name it `product-images` → set it **Public**.
+3. **Turn off public sign-ups** — Authentication → Sign In / Providers → switch off "Allow new users to sign up". Do not skip this: the access rules treat every signed-in user as the owner, who can change the shop and read orders and the guest list.
 
-4. **Create the owner's login** — Authentication → Users → Add user → enter the owner's email + a password. There is no public sign-up screen; this is the only way in.
+4. **Create the owner's login** — Authentication → Users → Add user → enter the owner's email and a password. This is the only way in.
 
-5. **Add credentials to the site** — open `assets/supabase-client.js` and replace:
-   ```js
-   const SUPABASE_URL = 'YOUR_SUPABASE_PROJECT_URL';
-   const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
-   ```
-   with the values from Project Settings → API (Project URL and the `anon` public key — safe to expose, RLS is what actually protects writes).
+5. **Point the site at the project** — put the Project URL and the publishable key (safe to expose) in `assets/supabase-client.js`, the same URL in `worker/index.js`, and in the `preconnect` lines of the HTML pages. Put the secret key only in Vercel, as `SUPABASE_SERVICE_ROLE_KEY`.
 
 6. **Push and redeploy.** From then on, edits made by the owner in `/admin.html` go live immediately — no rebuild or redeploy needed, since pages fetch content from Supabase at load time.

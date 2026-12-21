@@ -9,7 +9,7 @@ const { default: worker } = await import('data:text/javascript,' + encodeURIComp
 const env = {
   BACHS_SECRET_KEY: 'sk_sandbox_fixture',
   BACHS_WEBHOOK_SECRET: 'webhook-fixture-secret',
-  SUPABASE_SERVICE_ROLE_KEY: 'database-fixture-secret',
+  SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture',
 };
 const fixture = {
   customer_name: 'Checkout Tester',
@@ -42,6 +42,7 @@ function setUp(t) {
         }]);
       case '/rest/v1/orders':
         assert.equal(options.headers.apikey, env.SUPABASE_SERVICE_ROLE_KEY);
+        assert.equal(options.headers.Authorization, undefined, 'new Supabase secret keys go in apikey only');
         if (options.method === 'POST') {
           state.order = JSON.parse(options.body);
           return new Response(null, { status: 201 });

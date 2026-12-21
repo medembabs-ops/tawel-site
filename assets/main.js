@@ -80,6 +80,8 @@ function esc(value) {
 // widths. Photos that ship with the site have pre-built .webp versions. If a
 // resized version ever fails to load, the original is used instead.
 const STORAGE_PUBLIC = '/storage/v1/object/public/';
+// Photos moved out of the first Supabase project: name-w640, -w1200 and full width.
+const HOUSE_PHOTO = /^(assets\/img\/house\/[^?]*)-w(\d+)\.webp$/;
 const LOCAL_PHOTO = /^(assets\/img\/(?:products|lifestyle|lock\/model)[^?]*)\.(?:png|jpg)$/;
 
 function srcsetFor(src) {
@@ -89,6 +91,11 @@ function srcsetFor(src) {
   }
   if (src === 'brand_assets/wordmark-bordeaux.png') {
     return 'brand_assets/wordmark-bordeaux-640.webp 640w, brand_assets/wordmark-bordeaux-1600.webp 1600w';
+  }
+  const house = src.match(HOUSE_PHOTO);
+  if (house) {
+    const [, name, full] = house;
+    return [640, 1200].filter((w) => w < full).concat(full).map((w) => `${name}-w${w}.webp ${w}w`).join(', ');
   }
   const local = src.match(LOCAL_PHOTO);
   return local ? `${local[1]}-640.webp 640w, ${local[1]}.webp 1100w` : '';

@@ -1,5 +1,10 @@
--- Tawel Style — Supabase schema, RLS policies, and seed data.
--- Run this once in the Supabase project's SQL editor (Dashboard → SQL Editor → New query).
+-- Tawel Style — everything a Supabase project needs: tables, access rules,
+-- photo storage and the shop's content (copied from the live site, December 2026).
+-- Run it once in a new project (Dashboard → SQL Editor → New query). It is safe
+-- to run again: it never overwrites content that is already there.
+--
+-- Public sign-ups MUST be off (Authentication → Sign In / Providers). The rules
+-- below treat every signed-in user as the owner.
 
 -- ============================================================
 -- Tables
@@ -145,6 +150,19 @@ revoke execute on function public.mark_order_paid(text) from public, anon, authe
 grant execute on function public.mark_order_paid(text) to service_role;
 
 -- ============================================================
+-- API access
+-- ============================================================
+-- New Supabase projects share nothing with the API until it is granted. The
+-- policies in the next section then decide which rows each role reaches.
+
+grant select on products, site_content, vault_images, lock_photos to anon, authenticated;
+grant insert, update, delete on products, site_content, vault_images, lock_photos to authenticated;
+grant insert on guest_list to anon, authenticated;
+grant select on guest_list to authenticated;
+grant select, update on orders to authenticated;
+grant all on products, site_content, guest_list, vault_images, lock_photos, orders to service_role;
+
+-- ============================================================
 -- Row Level Security
 -- ============================================================
 
@@ -246,8 +264,10 @@ create policy "lock_photos writable by authenticated"
 -- ============================================================
 -- Storage — product images
 -- ============================================================
--- Create the bucket first via Dashboard → Storage → New bucket → "product-images" → Public.
--- Then run the policies below (Storage policies live on storage.objects).
+
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true), ('site-images', 'site-images', true)
+on conflict (id) do nothing;
 
 drop policy if exists "product-images readable by anyone" on storage.objects;
 create policy "product-images readable by anyone"
@@ -265,7 +285,6 @@ create policy "product-images writable by authenticated"
 -- ============================================================
 -- Storage — site images (logo, marks, homepage photography)
 -- ============================================================
--- Create the bucket first via Dashboard → Storage → New bucket → "site-images" → Public.
 
 drop policy if exists "site-images readable by anyone" on storage.objects;
 create policy "site-images readable by anyone"
@@ -284,47 +303,65 @@ create policy "site-images writable by authenticated"
 -- Seed data — current catalog and site copy
 -- ============================================================
 
-insert into products (id, name, category, price, sizes, image, description) values
-  ('wordmark-tank-black', 'Wordmark Tank — Black', 'Tops', 68, '{S,M,L,XL}', 'assets/img/products/wordmark-tank-black.png', 'Heavyweight ribbed cotton tank with the house wordmark embroidered in Bordeaux across the chest. Black.'),
-  ('wordmark-tank-white', 'Wordmark Tank — White', 'Tops', 68, '{S,M,L,XL}', 'assets/img/products/wordmark-tank-white.png', 'Heavyweight ribbed cotton tank with the house wordmark embroidered in Bordeaux across the chest. White.'),
-  ('well-beloved-polo-burgundy', 'Well Beloved Rugby Polo — Burgundy', 'Polos', 148, '{S,M,L,XL}', 'assets/img/products/rugby-polo-burgundy.png', 'Block-striped rugby polo in Bordeaux and white, with the TS monogram and Well Beloved crest embroidered at the chest.'),
-  ('well-beloved-polo-green', 'Well Beloved Rugby Polo — Green', 'Polos', 148, '{S,M,L,XL}', 'assets/img/products/rugby-polo-green.png', 'Block-striped rugby polo in green and white, with the TS monogram and Well Beloved crest embroidered at the chest.'),
-  ('well-beloved-polo-charcoal', 'Well Beloved Rugby Polo — Charcoal', 'Polos', 148, '{S,M,L,XL}', 'assets/img/products/rugby-polo-charcoal.png', 'Block-striped rugby polo in charcoal marl and black, with the TS monogram and Well Beloved crest embroidered at the chest.'),
-  ('well-beloved-polo-tan', 'Well Beloved Rugby Polo — Tan', 'Polos', 148, '{S,M,L,XL}', 'assets/img/products/rugby-polo-tan.png', 'Block-striped rugby polo in tan and white, with the TS monogram and Well Beloved crest embroidered at the chest.')
+insert into products (id, name, category, price, sizes, image, description, stock, created_at) values
+  ('well-beloved-polo-charcoal', 'Well Beloved Rugby Polo — Charcoal', 'Polos', 148, '{S,M,L,XL}', 'assets/img/products/rugby-polo-charcoal.png', 'Block-striped rugby polo in charcoal marl and black, with the TS monogram and Well Beloved crest embroidered at the chest.', null, '2026-07-31T08:45:04.999424+00:00'),
+  ('well-beloved-polo-tan', 'Well Beloved Rugby Polo — Tan', 'Polos', 148, '{S,M,L,XL}', 'assets/img/products/rugby-polo-tan.png', 'Block-striped rugby polo in tan and white, with the TS monogram and Well Beloved crest embroidered at the chest.', null, '2026-07-31T08:45:04.999424+00:00'),
+  ('wordmark-tank-white', 'Wordmark Tank — White', 'Tops', 68, '{S,M,L,XL}', 'assets/img/products/wordmark-tank-white.png', 'Heavyweight ribbed cotton tank with the house wordmark embroidered in Bordeaux across the chest. White.', 5, '2026-07-31T08:45:04.999424+00:00'),
+  ('well-beloved-polo-burgundy', 'Well Beloved Rugby Polo — Burgundy', 'Polos', 148, '{S,M,L,XL}', 'assets/img/products/rugby-polo-burgundy.png', 'Block-striped rugby polo in Bordeaux and white, with the TS monogram and Well Beloved crest embroidered at the chest.', null, '2026-07-31T08:45:04.999424+00:00'),
+  ('wordmark-tank-black', 'Wordmark Tank — Black', 'Tops', 68, '{S,M,L,XL}', 'assets/img/products/wordmark-tank-black.png', 'Heavyweight ribbed cotton tank with the house wordmark embroidered in Bordeaux across the chest. Black.', 5, '2026-07-31T08:45:04.999424+00:00'),
+  ('well-beloved-polo-green', 'Well Beloved Rugby Polo — Green', 'Polos', 65000, '{S,M,L,XL}', 'assets/img/products/rugby-polo-green.png', 'Block-striped rugby polo in green and white, with the TS monogram and Well Beloved crest embroidered at the chest.', null, '2026-07-31T08:45:04.999424+00:00')
 on conflict (id) do nothing;
 
 insert into site_content (key, value) values
-  ('home.hero_tagline', 'To All We Ever Loved'),
-  ('home.manifesto', 'We do not bend to the moment we create for every chapter love will write'),
-  ('home.atelier_heading', 'Curated for the life you love'),
-  ('home.atelier_paragraph', 'Tawel Style keeps a small palette on purpose — Bordeaux, Ivory, Ink, Blush — and asks every piece to earn its place inside it. Nothing is added that the signature didn''t already say.'),
-  ('about.hero_headline', 'The house was built around a signature before it was built around a collection.'),
-  ('about.origin_paragraph', 'Tawel Style began with a single piece of handwriting — a name, written once, in Bordeaux ink, and never redrawn. Everything the house makes since has been an attempt to earn a place next to that mark: cut with the same restraint, finished with the same patience.'),
-  ('about.pull_quote', 'Four colours. One hand. No second script.'),
+  ('about.hero_headline', 'This house was founded on a signature long before it was known for a collection.'),
+  ('about.origin_paragraph', 'In a world where individuality and creativity are often lost to noise, trends and fast fashion. There are people that embody an understated energy that is seen in their style and confidence. TAWEL STYLE was created for these people. Bridging the gap between quiet luxury and modern street wear, we have a clear vision to craft chic pieces that still carry an air of urban confidence because we believe true style speaks for itself and makes you truly unforgettable.'),
+  ('about.pull_quote', 'Three Colours. One Signature. No Second Script.'),
+  ('contact.email', 'tawelstyle@gmail.com'),
   ('contact.intro_paragraph', 'For orders, fit questions, or press enquiries, write to us directly. We reply within two working days.'),
-  ('contact.email', 'hello@tawelstyle.com'),
-  ('contact.shipping_note', 'Complimentary returns within 14 days of delivery.'),
-  ('images.wordmark', 'brand_assets/wordmark-bordeaux.png'),
-  ('images.gold_star', 'brand_assets/gold-star.png'),
-  ('images.lifestyle_seated', 'assets/img/lifestyle/well-beloved-seated.jpg'),
-  ('images.lifestyle_back', 'assets/img/lifestyle/well-beloved-back.png'),
-  ('images.about_photo', ''),
-  ('images.lock_logo', 'assets/img/lock/wordmark-maroon.png'),
-  ('images.lock_tagline', 'assets/img/lock/tagline-maroon.png'),
-  ('images.lock_photo', 'assets/img/lock/model.png'),
-  ('images.debut_1', 'assets/img/products/wordmark-tank-black.png'),
-  ('images.debut_2', 'assets/img/products/wordmark-tank-white.png'),
+  ('contact.shipping_note', 'Complimentary returns within 14 days of delivery. T&Cs Apply.'),
+  ('debut.subtitle_1', 'Quiet Power'),
+  ('debut.subtitle_2', 'Grace of Leisure'),
+  ('debut.subtitle_3', 'Distinct Regal Soul'),
+  ('debut.subtitle_4', 'Old-World Elegance'),
+  ('home.atelier_heading', 'Curated for the life you love'),
+  ('home.atelier_paragraph', 'A restrained palette. Maroon, Gold, and Emerald are not trends; they are the language of Tawelstyle. Every piece earns its place before it is made.'),
+  ('home.hero_tagline', 'To All We Ever Love'),
+  ('home.manifesto', 'We do not bend to the moment, We create for every chapter love will write'),
+  ('images.about_photo', 'assets/img/house/about-w2400.webp'),
+  ('images.debut_1', 'assets/img/house/debut-1-w1129.webp'),
+  ('images.debut_2', 'assets/img/house/debut-2-w1098.webp'),
   ('images.debut_3', 'assets/img/products/rugby-polo-burgundy.png'),
   ('images.debut_4', 'assets/img/products/rugby-polo-green.png'),
-  ('debut.subtitle_1', ''),
-  ('debut.subtitle_2', ''),
-  ('debut.subtitle_3', ''),
-  ('debut.subtitle_4', ''),
-  ('vault.heading', 'For the beautiful life'),
-  ('vault.subheading', 'An ongoing archive, added to as it happens.'),
+  ('images.gold_star', 'brand_assets/gold-star.png'),
+  ('images.lifestyle_back', 'assets/img/house/lifestyle-back-w2400.webp'),
+  ('images.lifestyle_seated', 'assets/img/house/hero-w1537.webp'),
+  ('images.lock_logo', 'assets/img/lock/wordmark-maroon.png'),
+  ('images.lock_photo', 'assets/img/house/lock-photo-w1122.webp'),
+  ('images.lock_tagline', 'assets/img/lock/tagline-maroon.png'),
+  ('images.wordmark', 'brand_assets/wordmark-bordeaux.png'),
+  ('lock.cta', 'Join the Guestlist'),
   ('lock.eyebrow', 'Somethings are worth discovering before they are announced'),
-  ('lock.subheading', 'Preparing for it''s first chapter'),
-  ('lock.cta', 'Join the guest list'),
-  ('lock.photos_alternate', 'false'),
-  ('site.locked', 'false')
+  ('lock.photos_alternate', 'true'),
+  ('lock.subheading', 'Preparing for the First Chapter'),
+  ('site.locked', 'true'),
+  ('vault.heading', 'For the beautiful life'),
+  ('vault.subheading', 'Explore the Tawel Lifestyle')
 on conflict (key) do nothing;
+
+-- These two have no natural key, so they are only filled while empty.
+insert into vault_images (name, image, created_at)
+select name, image, created_at::timestamptz from (values
+  ('Brand New Day', 'assets/img/house/vault-1-w2400.webp', '2026-08-23T16:08:40.13748+00:00'),
+  ('All for love', 'assets/img/house/vault-2-w2400.webp', '2026-08-23T18:48:37.531409+00:00'),
+  ('Eyes on the goal', 'assets/img/house/vault-3-w2400.webp', '2026-08-23T18:49:07.602837+00:00'),
+  ('Pure', 'assets/img/house/vault-4-w2400.webp', '2026-08-23T18:49:08.447285+00:00'),
+  ('attention on the details', 'assets/img/house/vault-5-w2400.webp', '2026-08-23T18:53:24.969576+00:00')
+) as photo (name, image, created_at)
+where not exists (select from vault_images);
+
+insert into lock_photos (image, created_at)
+select image, created_at::timestamptz from (values
+  ('assets/img/house/lock-photo-1-w1122.webp', '2026-08-23T18:44:12.208362+00:00'),
+  ('assets/img/house/lock-photo-2-w1122.webp', '2026-08-23T19:35:28.455497+00:00')
+) as photo (image, created_at)
+where not exists (select from lock_photos);

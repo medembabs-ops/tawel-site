@@ -15,6 +15,9 @@ live. New accounts start with a limit of 1,000 USD per card payment.
 
 ### Release
 
+For a new Supabase project, follow [the connection steps](connection-file.md)
+instead of steps 1 and 2.
+
 1. In the Tawel Supabase project, open **SQL Editor** and run
    [the checkout migration](supabase/migrations/20261209_paystack_checkout.sql).
    It is named after the earlier Paystack checkout and is still needed: Bachs
@@ -45,7 +48,8 @@ webhook destination and signing secret, so do these steps once for each.
    **Production** environment, add these, marked as **Sensitive**:
    - `BACHS_SECRET_KEY`, the secret key.
    - `BACHS_WEBHOOK_SECRET`, the signing secret, exactly as Bachs shows it.
-   - `SUPABASE_SERVICE_ROLE_KEY`, the existing Supabase project’s `service_role` key.
+   - `SUPABASE_SERVICE_ROLE_KEY`, the Supabase project’s secret key (`sb_secret_…`),
+     or its `service_role` key in an older project.
 4. Deploy again, as changes only apply to new deployments. Keep secret values out
    of GitHub and chat.
    [Vercel environment variables](https://vercel.com/docs/environment-variables)

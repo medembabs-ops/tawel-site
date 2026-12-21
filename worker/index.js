@@ -1,6 +1,6 @@
 // Tawel Style checkout. The Worker owns order creation and payment reconciliation.
 // Payments run on Bachs hosted checkout, in US dollars.
-const SUPABASE_URL = 'https://gnbmbvsumegybmuqvbkn.supabase.co';
+const SUPABASE_URL = 'https://swncfkwtfhbiqxfgbaff.supabase.co';
 const BACHS_API = { test: 'https://sandbox-api.bachs.io', live: 'https://api.bachs.io' };
 const BACHS_CHECKOUT = ['https://checkout.bachs.io', 'https://sandbox-checkout.bachs.io'];
 const CURRENCY = 'USD';

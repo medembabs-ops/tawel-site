@@ -69,6 +69,7 @@ create table if not exists orders (
   created_at timestamptz not null default now()
 );
 
+-- Payment mode, test or live. Bachs orders use it too; the name is from Paystack.
 alter table orders add column if not exists paystack_mode text check (paystack_mode in ('test', 'live'));
 
 -- Widen the status check for tables created before "cancelled" existed —
@@ -86,7 +87,7 @@ alter table orders add column if not exists oversold jsonb;
 -- ============================================================
 
 -- Marks an order paid and lowers stock for its items, once per order. The
--- Worker calls this for both the customer return and the Paystack webhook. A
+-- Worker calls this for both the customer return and the payment webhook. A
 -- concurrent call waits on the order row, then finds it already paid.
 create or replace function public.mark_order_paid(order_reference text)
 returns void
@@ -196,7 +197,7 @@ create policy "guest_list readable by authenticated"
   to authenticated
   using (true);
 
--- The Worker creates and reconciles Paystack orders. Owners can read orders
+-- The Worker creates and reconciles paid orders. Owners can read orders
 -- and correct orders created before the Worker-owned checkout.
 drop policy if exists "orders insertable by anyone" on orders;
 

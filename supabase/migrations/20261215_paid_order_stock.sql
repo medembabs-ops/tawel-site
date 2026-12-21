@@ -5,7 +5,7 @@ begin;
 alter table public.orders add column if not exists oversold jsonb;
 
 -- Marks an order paid and lowers stock for its items, once per order. The
--- Worker calls this for both the customer return and the Paystack webhook. A
+-- Worker calls this for both the customer return and the payment webhook. A
 -- concurrent call waits on the order row, then finds it already paid.
 create or replace function public.mark_order_paid(order_reference text)
 returns void

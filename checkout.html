@@ -28,7 +28,7 @@
 
     <div>
       <h1 class="display display-lg mb-5">Checkout</h1>
-      <p class="prose-house mb-12">You'll complete your payment securely on Paystack in US dollars.</p>
+      <p class="prose-house mb-12">You'll complete your payment securely on Bachs in US dollars.</p>
 
       <form id="checkout-form" class="grid gap-8 max-w-[640px]">
         <div class="grid sm:grid-cols-2 gap-8">
@@ -110,13 +110,13 @@
       const errorEl = document.getElementById('checkout-error');
       errorEl.classList.add('hidden');
       button.disabled = true;
-      button.textContent = 'Opening Paystack…';
+      button.textContent = 'Opening secure checkout…';
 
       const fields = new FormData(form);
       const items = lines.map(line => ({ id: line.product.id, size: line.size, qty: line.qty }));
       let redirecting = false;
       try {
-        const response = await fetch('/api/paystack/initialize', {
+        const response = await fetch('/api/bachs/initialize', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -130,7 +130,7 @@
           }),
         });
         const payment = await response.json().catch(() => null);
-        if (!response.ok || !payment?.authorization_url) {
+        if (!response.ok || !payment?.checkout_url) {
           errorEl.textContent = payment?.error || 'Could not start payment. Please try again.';
           errorEl.classList.remove('hidden');
           return;
@@ -141,7 +141,7 @@
         } catch {
           // Checkout still works with browser storage disabled.
         }
-        location.assign(payment.authorization_url);
+        location.assign(payment.checkout_url);
         redirecting = true;
       } catch {
         errorEl.textContent = 'Could not reach the payment service. Please try again.';

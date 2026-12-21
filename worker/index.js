@@ -1,8 +1,12 @@
 // Tawel Style checkout. The Worker owns order creation and payment reconciliation.
+// Payments run on Bachs hosted checkout, in US dollars.
 const SUPABASE_URL = 'https://gnbmbvsumegybmuqvbkn.supabase.co';
-const PAYSTACK_URL = 'https://api.paystack.co';
+const BACHS_API = { test: 'https://sandbox-api.bachs.io', live: 'https://api.bachs.io' };
+const BACHS_CHECKOUT = ['https://checkout.bachs.io', 'https://sandbox-checkout.bachs.io'];
 const CURRENCY = 'USD';
 const REFERENCE = /^TS-PAY-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const CHECKOUT_ID = /^chk_[A-Za-z0-9_-]{1,128}$/;
+const PAID = ['succeeded', 'accepted', 'overpaid', 'paid'];
 const ADDRESS_FIELDS = ['address', 'city', 'postcode', 'country'];
 
 class CheckoutError extends Error {
@@ -12,8 +16,10 @@ class CheckoutError extends Error {
   }
 }
 
-function paystackMode(env) {
-  return /^sk_(test|live)_.+/.exec(env.PAYSTACK_SECRET_KEY)?.[1];
+// Sandbox keys make test orders. Orders keep the mode in paystack_mode, the
+// column's name from before the move to Bachs.
+function paymentMode(env) {
+  return { sandbox: 'test', live: 'live' }[/^sk_(sandbox|live)_.+/.exec(env.BACHS_SECRET_KEY)?.[1]];
 }
 
 function json(data, status = 200) {
@@ -48,20 +54,24 @@ async function database(env, table, params = {}, options = {}) {
   if (!options.method) return response.json();
 }
 
-async function paystack(env, path, options = {}) {
-  const response = await fetch(PAYSTACK_URL + path, {
+async function bachs(env, path, options = {}) {
+  const response = await fetch(BACHS_API[paymentMode(env)] + path, {
     ...options,
     headers: {
-      Authorization: 'Bearer ' + env.PAYSTACK_SECRET_KEY,
+      Authorization: 'Bearer ' + env.BACHS_SECRET_KEY,
       'Content-Type': 'application/json',
+      ...options.headers,
     },
   });
-  const result = await response.json();
-  if (!response.ok || result.status !== true || !result.data) {
-    console.error('Paystack request failed', options.method || 'GET', response.status);
-    throw new CheckoutError(502, 'Paystack is temporarily unavailable. Please try again.');
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) {
+    console.error('Bachs request failed', options.method || 'GET', response.status, result?.error_code);
+    if (result?.error_code === 'DEPOSIT_LIMIT_EXCEEDED') {
+      throw new CheckoutError(409, 'This order is above the card payment limit. Please contact Tawel Style to complete it.');
+    }
+    throw new CheckoutError(502, 'The payment service is temporarily unavailable. Please try again.');
   }
-  return result.data;
+  return result;
 }
 
 function field(value, maxLength) {
@@ -147,28 +157,32 @@ async function initialize(request, env) {
       items,
       amount: total / 100,
       currency: CURRENCY,
-      paystack_mode: paystackMode(env),
+      paystack_mode: paymentMode(env),
       payment_status: 'pending',
     }),
   });
 
-  const transaction = await paystack(env, '/transaction/initialize', {
+  const origin = new URL(request.url).origin;
+  const session = await bachs(env, '/v1/checkout-sessions', {
     method: 'POST',
+    headers: { 'Idempotency-Key': reference },
     body: JSON.stringify({
       reference,
-      email,
-      amount: total,
-      currency: CURRENCY,
-      callback_url: new URL('/order-confirmation.html', request.url).toString(),
+      pricing: { currency: CURRENCY, amount: (total / 100).toFixed(2) },
+      billing_currency: CURRENCY,
+      customer: { email, name },
+      success_url: origin + '/order-confirmation?reference=' + reference,
+      cancel_url: origin + '/checkout',
+      metadata: { reference },
     }),
   });
-  const authorizationUrl = URL.parse(transaction.authorization_url);
-  if (transaction.reference !== reference || authorizationUrl?.origin !== 'https://checkout.paystack.com'
-      || authorizationUrl.username || authorizationUrl.password) {
-    throw new CheckoutError(502, 'Paystack did not return a valid checkout session. Please try again.');
+  const checkoutUrl = URL.parse(session.checkout_url);
+  if (session.reference !== reference || !BACHS_CHECKOUT.includes(checkoutUrl?.origin)
+      || checkoutUrl.username || checkoutUrl.password) {
+    throw new CheckoutError(502, 'The payment service did not return a valid checkout. Please try again.');
   }
 
-  return json({ reference, authorization_url: authorizationUrl.href });
+  return json({ reference, checkout_url: checkoutUrl.href });
 }
 
 async function findOrder(env, reference) {
@@ -180,11 +194,12 @@ async function findOrder(env, reference) {
   return order;
 }
 
-function matchesOrder(order, transaction) {
-  return order.reference === transaction.reference
-    && order.currency === transaction.currency
-    && order.paystack_mode === transaction.domain
-    && minorUnits(order.amount) === transaction.amount;
+// A Bachs session or collection belongs to the order when it carries its
+// reference and at least its amount, in US dollars.
+function matchesOrder(order, payment) {
+  return order.reference === payment.reference
+    && order.currency === payment.currency?.toUpperCase()
+    && minorUnits(payment.amount) >= minorUnits(order.amount);
 }
 
 // Also lowers stock. The database function ignores an order that is already
@@ -199,70 +214,81 @@ async function markPaid(env, order) {
 
 async function verify(request, env) {
   const body = await readJson(request);
-  const reference = body?.reference;
+  const { reference, checkout_id: checkoutId } = body || {};
   if (typeof reference !== 'string' || !REFERENCE.test(reference)) {
     throw new CheckoutError(400, 'This payment reference is invalid.');
   }
   const order = await findOrder(env, reference);
   if (!order) throw new CheckoutError(404, 'We could not find this order.');
   if (order.payment_status === 'paid') return json({ status: 'paid' });
-  if (order.paystack_mode !== paystackMode(env)) {
-    throw new CheckoutError(409, 'This payment belongs to a different Paystack mode.');
+  if (order.paystack_mode !== paymentMode(env)) {
+    throw new CheckoutError(409, 'This payment belongs to a different payment mode.');
   }
+  // Bachs adds the checkout to the return address. Without it, the webhook
+  // confirms the payment.
+  if (typeof checkoutId !== 'string' || !CHECKOUT_ID.test(checkoutId)) return json({ status: 'pending' });
 
-  const transaction = await paystack(env, '/transaction/verify/' + reference);
-  if (!matchesOrder(order, transaction)) {
-    console.error('Paystack verification did not match the saved order');
+  const session = await bachs(env, '/v1/checkout-sessions/' + checkoutId);
+  if (!matchesOrder(order, session)) {
+    console.error('Bachs checkout did not match the saved order');
     throw new CheckoutError(409, 'We could not match this payment to your order. Please contact Tawel Style before paying again.');
   }
-  if (transaction.status === 'success') {
+  const paymentStatus = String(session.payment_status).toLowerCase();
+  if (PAID.includes(paymentStatus)) {
     await markPaid(env, order);
     return json({ status: 'paid' });
   }
-  if (transaction.status === 'failed' || transaction.status === 'abandoned') {
+  if (['failed', 'canceled', 'cancelled'].includes(paymentStatus) || ['expired', 'cancelled'].includes(session.status)) {
     return json({ status: 'failed' });
   }
   return json({ status: 'pending' });
 }
 
-async function verifySignature(secret, signatures, body) {
-  const key = await crypto.subtle.importKey(
-    'raw', new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-512' }, false, ['verify'],
-  );
-  for (const signature of signatures) {
-    if (!signature || !/^[0-9a-f]{128}$/i.test(signature)) continue;
-    const digest = Uint8Array.from(signature.match(/../g), byte => Number.parseInt(byte, 16));
-    if (await crypto.subtle.verify('HMAC', key, digest, body)) return true;
-  }
-  return false;
+function hex(buffer) {
+  return [...new Uint8Array(buffer)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function hasValidWebhookSignature(request, env, rawBody) {
-  if (!env.PAYSTACK_WEBHOOK_SECRET) {
-    return verifySignature(env.PAYSTACK_SECRET_KEY, [request.headers.get('x-paystack-signature')], rawBody);
+// Bachs signs "{timestamp}.{raw body}" with HMAC-SHA256, in the V2 header
+// (t=…,v1=…, several v1 while a secret rotates) or the older header pair.
+async function hasValidWebhookSignature(request, env, rawBody) {
+  let timestamp = request.headers.get('x-bachs-timestamp');
+  let signatures = [request.headers.get('x-bachs-signature')];
+  const v2 = request.headers.get('x-bachs-signature-v2');
+  if (v2) {
+    const parts = v2.split(',').map(part => part.trim());
+    timestamp = parts.find(part => part.startsWith('t='))?.slice(2);
+    signatures = parts.filter(part => part.startsWith('v1=')).map(part => part.slice(3));
   }
-
-  const parts = (request.headers.get('paystack-signature') || '').split(',').map(part => part.trim());
-  const timestamps = parts.filter(part => part.startsWith('t='));
-  const timestamp = timestamps[0]?.slice(2);
-  if (timestamps.length !== 1 || !/^\d+$/.test(timestamp)
+  if (!env.BACHS_WEBHOOK_SECRET || !/^\d+$/.test(timestamp || '')
       || Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300) {
     return false;
   }
 
-  const signatures = parts.filter(part => part.startsWith('v1=whk_')).map(part => part.split(':')[1]);
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(env.BACHS_WEBHOOK_SECRET),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  );
   const prefix = new TextEncoder().encode(timestamp + '.');
-  const signedBody = new Uint8Array(prefix.length + rawBody.byteLength);
-  signedBody.set(prefix);
-  signedBody.set(new Uint8Array(rawBody), prefix.length);
-  return verifySignature(env.PAYSTACK_WEBHOOK_SECRET, signatures, signedBody);
+  const signed = new Uint8Array(prefix.length + rawBody.byteLength);
+  signed.set(prefix);
+  signed.set(new Uint8Array(rawBody), prefix.length);
+  const expected = hex(await crypto.subtle.sign('HMAC', key, signed));
+  return signatures.some(signature => sameText(signature?.toLowerCase(), expected));
+}
+
+// Compares in constant time, so the check does not leak the signature.
+function sameText(a, b) {
+  if (typeof a !== 'string' || a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
 }
 
 async function webhook(request, env) {
   const rawBody = await request.arrayBuffer();
   if (!await hasValidWebhookSignature(request, env, rawBody)) {
-    throw new CheckoutError(401, 'Invalid signature.');
+    // Bachs does not retry a 400.
+    throw new CheckoutError(400, 'Invalid signature.');
   }
 
   let event;
@@ -271,27 +297,26 @@ async function webhook(request, env) {
   } catch {
     throw new CheckoutError(400, 'Invalid webhook payload.');
   }
-  const transaction = event?.data;
-  if (event?.event !== 'charge.success' || transaction?.status !== 'success'
-      || typeof transaction.reference !== 'string' || !REFERENCE.test(transaction.reference)
-      || transaction.domain !== paystackMode(env)) {
+  const payment = event?.data;
+  if (event?.type !== 'collection.succeeded' || !PAID.includes(String(payment?.status).toLowerCase())
+      || typeof payment.reference !== 'string' || !REFERENCE.test(payment.reference)) {
     return new Response('ok');
   }
 
-  const order = await findOrder(env, transaction.reference);
-  if (order && matchesOrder(order, transaction)) {
+  const order = await findOrder(env, payment.reference);
+  if (order && order.paystack_mode === paymentMode(env) && matchesOrder(order, payment)) {
     await markPaid(env, order);
   } else {
     // Acknowledge the event. Retrying a mismatched charge cannot reconcile it.
-    console.error('Paystack webhook did not match the saved order', transaction.reference);
+    console.error('Bachs webhook did not match the saved order', payment.reference);
   }
   return new Response('ok');
 }
 
 const routes = {
-  '/api/paystack/initialize': initialize,
-  '/api/paystack/verify': verify,
-  '/api/paystack/webhook': webhook,
+  '/api/bachs/initialize': initialize,
+  '/api/bachs/verify': verify,
+  '/api/bachs/webhook': webhook,
 };
 
 export default {
@@ -302,7 +327,7 @@ export default {
     if (request.method !== 'POST') {
       return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
     }
-    if (!paystackMode(env) || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (!paymentMode(env) || !env.SUPABASE_SERVICE_ROLE_KEY) {
       return json({ error: 'Payments are not connected yet. Please check back soon.' }, 503);
     }
     try {

@@ -27,7 +27,7 @@
   <div class="px-[var(--gutter)] pt-[clamp(48px,9vw,144px)] max-w-[920px]">
     <div aria-live="polite">
       <h1 id="payment-title" class="display display-lg mb-8">Checking your payment</h1>
-      <p id="payment-message" class="prose-house mb-4">Please wait while we verify your order with Paystack.</p>
+      <p id="payment-message" class="prose-house mb-4">Please wait while we verify your payment.</p>
     </div>
     <p id="order-reference" class="soft text-[14px] mb-10"></p>
     <div class="flex flex-wrap items-center gap-x-8 gap-y-5">
@@ -46,7 +46,8 @@
 <script src="assets/main.js"></script>
 <script>
   const params = new URLSearchParams(location.search);
-  const reference = params.get('reference') || params.get('trxref');
+  const reference = params.get('reference');
+  const checkoutId = params.get('checkout_id');
   const title = document.getElementById('payment-title');
   const message = document.getElementById('payment-message');
   const button = document.getElementById('check-payment');
@@ -72,10 +73,10 @@
   async function checkPayment() {
     button.disabled = true;
     try {
-      const response = await fetch('/api/paystack/verify', {
+      const response = await fetch('/api/bachs/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reference }),
+        body: JSON.stringify({ reference, checkout_id: checkoutId }),
       });
       const payment = await response.json().catch(() => null);
       if (!response.ok) {
@@ -117,7 +118,7 @@
       checkPayment();
     } else {
       title.textContent = 'Order reference unavailable';
-      message.textContent = 'Use the link from Paystack to check your order. If you already paid, contact Tawel Style for help.';
+      message.textContent = 'Use the link from your payment receipt to check your order. If you already paid, contact Tawel Style for help.';
     }
   }, { evenIfLocked: true });
 </script>

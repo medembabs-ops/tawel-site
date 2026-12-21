@@ -1,55 +1,57 @@
 # Tawel Style deployment
 
-## Storefront and Paystack on Vercel
+## Storefront and Bachs on Vercel
 
 The storefront runs on the `tawel-site` Vercel project, configured in
 `vercel.json`. Vercel serves the public pages from `dist`, and
-`api/paystack/[action].js` runs the checkout code in `worker/index.js`.
+`api/bachs/[action].js` runs the checkout code in `worker/index.js`.
 The same code can still be deployed to Cloudflare with `wrangler.jsonc`.
 `www.tawelstyle.com` is served by Vercel.
 
-Checkout uses the USD prices in the product catalogue. Confirm that Paystack
-has enabled USD payments for the business before going live.
-[Paystack USD requirements](https://support.paystack.com/en/articles/2130690)
+Checkout uses the USD prices in the product catalogue and Bachs hosted checkout.
+Confirm that Bachs has enabled USD card payments for the business before going
+live. New accounts start with a limit of 1,000 USD per card payment.
+[Bachs limits](https://docs.bachs.io/guides/payments/deposit-limits)
 
 ### Release
 
-1. Check for any outstanding payments created by the old checkout and reconcile
-   them in Paystack before switching versions. The new Worker accepts payments
-   created by its own checkout.
-2. In the Tawel Supabase project, open **SQL Editor** and run
-   [the Paystack checkout migration](supabase/migrations/20261209_paystack_checkout.sql).
-   Run the migration immediately before deploying the updated Worker, as it
-   removes browser access to create orders.
-3. In the same editor, run
+1. In the Tawel Supabase project, open **SQL Editor** and run
+   [the checkout migration](supabase/migrations/20261209_paystack_checkout.sql).
+   It is named after the earlier Paystack checkout and is still needed: Bachs
+   orders keep their test or live mode in the same `paystack_mode` column. It
+   also removes browser access to create orders.
+2. In the same editor, run
    [the paid order stock migration](supabase/migrations/20261215_paid_order_stock.sql).
-   It must be in place before the updated Worker is deployed. Without it, the
-   Worker cannot mark orders paid, and Paystack keeps retrying the webhook.
-4. From the repository root, run `vercel deploy --prod` while signed in to the
+   Without it, the Worker cannot mark orders paid, and Bachs retries the webhook
+   about five times before giving up.
+3. From the repository root, run `vercel deploy --prod` while signed in to the
    Vercel account that owns the project. Run `vercel deploy` for a preview, which
    only people with access to the Vercel project can open.
 
 ### Secrets and webhook
 
-1. In Paystack, select the right business and open **Developers → API
-   configuration** (called **Settings → API Keys & Webhooks** on the old
-   dashboard). Copy the **Secret Key** for the mode you are setting up.
-   [Paystack API keys](https://paystack.com/docs/developer-tools/api-keys/)
-2. In Vercel, open **tawel-site → Settings → Environment Variables**. For the
-   **Production** environment, add `PAYSTACK_SECRET_KEY` and
-   `SUPABASE_SERVICE_ROLE_KEY`, the existing Supabase project’s `service_role`
-   key. Mark both as **Sensitive**, then deploy again, as changes only apply to new
-   deployments. Keep secret values out of GitHub and chat.
+Bachs keeps its sandbox and live environments apart. Each has its own secret key,
+webhook destination and signing secret, so do these steps once for each.
+
+1. In the Bachs **Developer Portal → API keys**, create a secret key. It starts
+   with `sk_sandbox_` or `sk_live_` and is shown once. It needs permission to
+   read and write payments.
+2. In **Developer Portal → Webhooks**, choose **Add destination** and enter
+   `https://www.tawelstyle.com/api/bachs/webhook`. Keep the `www`, as Bachs does
+   not follow redirects. Select the `collection.succeeded` event. Save it, then
+   copy the signing secret from its detail page.
+   [Bachs webhooks](https://docs.bachs.io/guides/webhooks/overview)
+3. In Vercel, open **tawel-site → Settings → Environment Variables**. For the
+   **Production** environment, add these, marked as **Sensitive**:
+   - `BACHS_SECRET_KEY`, the secret key.
+   - `BACHS_WEBHOOK_SECRET`, the signing secret, exactly as Bachs shows it.
+   - `SUPABASE_SERVICE_ROLE_KEY`, the existing Supabase project’s `service_role` key.
+4. Deploy again, as changes only apply to new deployments. Keep secret values out
+   of GitHub and chat.
    [Vercel environment variables](https://vercel.com/docs/environment-variables)
-3. In the same Paystack mode, set the **Webhook URL** to
-   `https://www.tawelstyle.com/api/paystack/webhook`, for both test and live
-   checkout. Keep the `www`: `tawelstyle.com` and `tawel-site.vercel.app` redirect
-   to it. Preview addresses need a Vercel login, so Paystack cannot reach them.
-   The checkout supplies the customer return URL automatically.
-4. If you generate a webhook signing secret in Paystack, add its `whsec_`
-   value as `PAYSTACK_WEBHOOK_SECRET` in Vercel for the matching
-   mode. The Worker uses signed events from the API secret until you configure
-   the dedicated webhook secret. [Paystack webhooks](https://paystack.com/docs/payments/webhooks/)
+
+The checkout gives Bachs the customer return addresses, so there is nothing to
+set for those.
 
 ### Stock
 
@@ -57,23 +59,23 @@ A paid order lowers the stock of each piece in it, once per order. Pieces with
 an empty stock field are untracked and stay that way. If a piece sells out
 while a customer is paying, the order is still marked paid, stock stops at 0,
 and the order shows **Oversold** in the admin with the pieces that are short.
-Restock the piece or refund the customer in Paystack.
+Restock the piece or refund the customer in Bachs.
 
 ### Test and verify
 
-Before opening the shop, use the `sk_test_` key in Vercel with the webhook URL
-above, and test on `www.tawelstyle.com`. Test orders are labelled
-`Paystack test` in the Tawel admin and excluded from analytics.
+Before opening the shop, use the sandbox key and sandbox signing secret in Vercel
+and test on `www.tawelstyle.com`. Test orders are labelled `Test payment` in the
+Tawel admin and excluded from analytics.
 
-Use Paystack's test payment details at checkout. Confirm the displayed USD amount,
-the return-page confirmation, and a `PAID` test order in admin. Make a second
-test payment and close the Paystack tab before returning to confirm that webhook
-delivery alone can mark it paid. Test payments use the same products as the live
-shop and lower their stock too. Give the test piece a stock number first, confirm
-that each paid order lowers it once, then set the stock back. Verify successful
-webhook delivery in Paystack.
-Then change the Vercel key to `sk_live_`, deploy again, and save the live webhook URL.
-[Paystack test payments](https://paystack.com/docs/payments/test-payments/)
+Pay with a Bachs sandbox card. Confirm the displayed USD amount, the return-page
+confirmation, and a `PAID` test order in admin. Make a second test payment and
+close the Bachs tab before returning to confirm that webhook delivery alone can
+mark it paid. Test payments use the same products as the live shop and lower
+their stock too. Give the test piece a stock number first, confirm that each paid
+order lowers it once, then set the stock back.
+[Bachs sandbox](https://docs.bachs.io/integrate/sandbox)
+
+Then replace both Bachs values in Vercel with the live ones and deploy again.
 
 Run the local integration tests with `npm test`.
 

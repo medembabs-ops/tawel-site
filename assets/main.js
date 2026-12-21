@@ -60,7 +60,7 @@ function cartSubtotal() {
 }
 
 function formatPrice(n) {
-  return '$' + n.toLocaleString('en-US');
+  return '₦' + n.toLocaleString('en-NG');
 }
 
 function updateCartBadge() {

@@ -28,7 +28,7 @@
 
     <div>
       <h1 class="display display-lg mb-5">Checkout</h1>
-      <p class="prose-house mb-12">You'll complete your payment securely on Bachs in US dollars.</p>
+      <p class="prose-house mb-12">You'll complete your payment securely on Bachs in Nigerian naira.</p>
 
       <form id="checkout-form" class="grid gap-8 max-w-[640px]">
         <div class="grid sm:grid-cols-2 gap-8">
@@ -85,7 +85,7 @@
           </div>
         </div>`;
       }).join('');
-      document.getElementById('summary-total').textContent = formatPrice(expectedTotal / 100) + ' USD';
+      document.getElementById('summary-total').textContent = formatPrice(expectedTotal / 100);
       if (lines.length === 0) location.replace('cart.html');
     }
     renderSummary();

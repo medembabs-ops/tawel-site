@@ -8,9 +8,9 @@ The storefront runs on the `tawel-site` Vercel project, configured in
 The same code can still be deployed to Cloudflare with `wrangler.jsonc`.
 `www.tawelstyle.com` is served by Vercel.
 
-Checkout uses the USD prices in the product catalogue and Bachs hosted checkout.
-Confirm that Bachs has enabled USD card payments for the business before going
-live. New accounts start with a limit of 1,000 USD per card payment.
+Prices are in Nigerian naira: the number in each product's price field is what
+customers pay. Checkout charges naira through Bachs hosted checkout. Bachs limits
+the size of a payment by method.
 [Bachs limits](https://docs.bachs.io/guides/payments/deposit-limits)
 
 ### Release
@@ -71,7 +71,7 @@ Before opening the shop, use the sandbox key and sandbox signing secret in Verce
 and test on `www.tawelstyle.com`. Test orders are labelled `Test payment` in the
 Tawel admin and excluded from analytics.
 
-Pay with a Bachs sandbox card. Confirm the displayed USD amount, the return-page
+Pay with a Bachs sandbox card. Confirm the displayed naira amount, the return-page
 confirmation, and a `PAID` test order in admin. Make a second test payment and
 close the Bachs tab before returning to confirm that webhook delivery alone can
 mark it paid. Test payments use the same products as the live shop and lower

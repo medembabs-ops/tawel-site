@@ -1,9 +1,9 @@
 // Tawel Style checkout. The Worker owns order creation and payment reconciliation.
-// Payments run on Bachs hosted checkout, in US dollars.
+// Payments run on Bachs hosted checkout, in Nigerian naira.
 const SUPABASE_URL = 'https://swncfkwtfhbiqxfgbaff.supabase.co';
 const BACHS_API = { test: 'https://sandbox-api.bachs.io', live: 'https://api.bachs.io' };
 const BACHS_CHECKOUT = ['https://checkout.bachs.io', 'https://sandbox-checkout.bachs.io'];
-const CURRENCY = 'USD';
+const CURRENCY = 'NGN';
 const REFERENCE = /^TS-PAY-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const CHECKOUT_ID = /^chk_[A-Za-z0-9_-]{1,128}$/;
 const PAID = ['succeeded', 'accepted', 'overpaid', 'paid'];
@@ -196,7 +196,7 @@ async function findOrder(env, reference) {
 }
 
 // A Bachs session or collection belongs to the order when it carries its
-// reference and at least its amount, in US dollars.
+// reference and at least its amount, in naira.
 function matchesOrder(order, payment) {
   return order.reference === payment.reference
     && order.currency === payment.currency?.toUpperCase()

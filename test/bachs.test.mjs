@@ -72,7 +72,7 @@ function setUp(t) {
         state.lookups = (state.lookups || 0) + 1;
         return Response.json({
           checkout_id: CHECKOUT_ID, reference: state.order.reference, status: state.sessionStatus,
-          payment_status: state.paymentStatus, amount: state.sessionAmount, currency: 'USD',
+          payment_status: state.paymentStatus, amount: state.sessionAmount, currency: 'NGN',
         });
       default:
         assert.fail('Unexpected outbound request ' + url.href);
@@ -104,7 +104,7 @@ function collection(state, overrides = {}) {
   return {
     id: 'evt_fixture',
     type: 'collection.succeeded',
-    data: { checkout_id: CHECKOUT_ID, reference: state.order.reference, status: 'SUCCEEDED', amount: '136.00', currency: 'USD', ...overrides },
+    data: { checkout_id: CHECKOUT_ID, reference: state.order.reference, status: 'SUCCEEDED', amount: '136.00', currency: 'NGN', ...overrides },
   };
 }
 
@@ -117,7 +117,7 @@ function signedWebhook(event, { secret = env.BACHS_WEBHOOK_SECRET, timestamp = M
   return post('webhook', body, headers, bindings);
 }
 
-test('creates an order and a USD Bachs checkout for the catalogue total', async t => {
+test('creates an order and a naira Bachs checkout for the catalogue total', async t => {
   const state = setUp(t);
   const session = await initialize(state);
   assert.match(session.reference, /^TS-PAY-/);
@@ -126,8 +126,8 @@ test('creates an order and a USD Bachs checkout for the catalogue total', async 
   assert.equal(state.order.paystack_mode, 'test');
   assert.equal(state.order.items[0].price, 68);
   assert.equal(state.order.amount, 136);
-  assert.deepEqual(state.session.pricing, { currency: 'USD', amount: '136.00' });
-  assert.equal(state.session.billing_currency, 'USD');
+  assert.deepEqual(state.session.pricing, { currency: 'NGN', amount: '136.00' });
+  assert.equal(state.session.billing_currency, 'NGN');
   assert.equal(state.session.success_url, 'https://www.tawelstyle.com/order-confirmation?reference=' + session.reference);
   assert.equal(state.session.cancel_url, 'https://www.tawelstyle.com/checkout');
 });
@@ -232,7 +232,7 @@ test('rejects bad signatures and leaves mismatched payments unpaid', async t => 
   assert.equal((await signedWebhook(collection(state), { timestamp: Math.floor(Date.now() / 1000) - 301 })).status, 400);
   assert.equal((await post('webhook', JSON.stringify(collection(state)))).status, 400);
   assert.equal((await signedWebhook(collection(state, { amount: '1.00' }))).status, 200);
-  assert.equal((await signedWebhook(collection(state, { currency: 'NGN' }))).status, 200);
+  assert.equal((await signedWebhook(collection(state, { currency: 'USD' }))).status, 200);
   assert.equal((await signedWebhook(collection(state, { status: 'FAILED' }))).status, 200);
   assert.equal((await signedWebhook({ ...collection(state), type: 'checkout.expired' })).status, 200);
   state.sessionAmount = '1.00';

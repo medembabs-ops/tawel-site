@@ -94,7 +94,7 @@ function showLogin() {
 }
 
 function formatCurrency(n) {
-  return '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  return '₦' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
 // Plain-SVG area chart — no charting library. `data` is [{ label, value }]:
@@ -209,8 +209,8 @@ async function loadAnalytics() {
   const paidOrders = orders.filter((o) => o.payment_status === 'paid');
   const pendingOrders = orders.filter((o) => o.payment_status === 'pending');
   const cancelledOrders = orders.filter((o) => o.payment_status === 'cancelled');
-  const paidUsdOrders = paidOrders.filter(order => order.currency === 'USD');
-  const revenue = paidUsdOrders.reduce((sum, o) => sum + Number(o.amount), 0);
+  const paidNairaOrders = paidOrders.filter(order => order.currency === 'NGN');
+  const revenue = paidNairaOrders.reduce((sum, o) => sum + Number(o.amount), 0);
 
   const now = new Date();
   const weekAgo = new Date(now);
@@ -227,8 +227,8 @@ async function loadAnalytics() {
   // cancelled never actually became a sale.
   const ordersThisWeek = inRange(paidOrders, weekAgo);
   const ordersLastWeek = inRange(paidOrders, twoWeeksAgo, weekAgo);
-  const revenueThisWeek = inRange(paidUsdOrders, weekAgo).reduce((s, o) => s + Number(o.amount), 0);
-  const revenueLastWeek = inRange(paidUsdOrders, twoWeeksAgo, weekAgo).reduce((s, o) => s + Number(o.amount), 0);
+  const revenueThisWeek = inRange(paidNairaOrders, weekAgo).reduce((s, o) => s + Number(o.amount), 0);
+  const revenueLastWeek = inRange(paidNairaOrders, twoWeeksAgo, weekAgo).reduce((s, o) => s + Number(o.amount), 0);
   const signupsThisWeek = inRange(guestList, weekAgo);
   const signupsLastWeek = inRange(guestList, twoWeeksAgo, weekAgo);
   const pendingThisWeek = inRange(pendingOrders, weekAgo);
@@ -255,7 +255,7 @@ async function loadAnalytics() {
   // KPI row, each with a real week-over-week trend badge.
   const tiles = [
     statTileHtml('Orders (paid)', paidOrders.length, trendBadge(ordersThisWeek.length, ordersLastWeek.length, true)),
-    statTileHtml('Revenue (USD)', formatCurrency(revenue), trendBadge(revenueThisWeek, revenueLastWeek, true)),
+    statTileHtml('Revenue (NGN)', formatCurrency(revenue), trendBadge(revenueThisWeek, revenueLastWeek, true)),
     statTileHtml('Guest list signups', guestList.length, trendBadge(signupsThisWeek.length, signupsLastWeek.length, true)),
     statTileHtml('Pending orders', pendingOrders.length, trendBadge(pendingThisWeek.length, pendingLastWeek.length, false)),
     statTileHtml('Cancelled orders', cancelledOrders.length, trendBadge(cancelledThisWeek.length, cancelledLastWeek.length, false)),
@@ -296,7 +296,7 @@ function orderRowHtml(order) {
         <p class="text-[11px] text-ink/50 mt-1">${escapeHtml(order.reference)} · ${date}${order.paystack_mode === 'test' ? ' · Test payment' : ''}</p>
         ${order.oversold ? `<p class="text-[12px] text-bordeaux mt-1">Oversold: ${order.oversold.map(({ name, qty }) => `${escapeHtml(name)} (${qty} short)`).join(', ')}</p>` : ''}
       </div>
-      <p class="text-[14px] font-medium flex-shrink-0">${order.currency === 'USD' ? formatCurrency(order.amount) : escapeHtml(order.currency) + ' ' + Number(order.amount).toLocaleString('en-US')}</p>
+      <p class="text-[14px] font-medium flex-shrink-0">${order.currency === 'NGN' ? formatCurrency(order.amount) : escapeHtml(order.currency) + ' ' + Number(order.amount).toLocaleString('en-US')}</p>
       ${action}
     </div>
   `;
@@ -392,7 +392,7 @@ function productCardHtml(product) {
           <input type="text" value="${escapeHtml(product.category)}" data-field="category" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white" />
         </label>
         <label class="block text-[12px]">
-          <span class="label text-[10px] text-ink/60 block mb-1">Price</span>
+          <span class="label text-[10px] text-ink/60 block mb-1">Price (₦)</span>
           <input type="number" step="0.01" value="${product.price ?? ''}" data-field="price" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white" />
         </label>
         <label class="block text-[12px]">

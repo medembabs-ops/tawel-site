@@ -226,6 +226,35 @@
           </div>
         </details>
 
+        <details class="admin-accordion admin-surface bg-white">
+          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
+            <h2 class="font-display text-[16px] text-ink">Change password</h2>
+            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M6 9l6 6 6-6"></path>
+            </svg>
+          </summary>
+          <div class="px-6 pb-6 border-t border-blush pt-5">
+            <p class="text-[13px] text-ink/60 mb-5">Changes the password for <span id="password-account" class="text-ink">your login</span> only. Other devices signed in with it are logged out.</p>
+            <form id="password-form" class="space-y-5 max-w-sm">
+              <input id="password-username" type="text" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true" />
+              <div>
+                <label class="label text-[10px] text-ink/60 block mb-2" for="current-password">Current password</label>
+                <input required id="current-password" type="password" autocomplete="current-password" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
+              </div>
+              <div>
+                <label class="label text-[10px] text-ink/60 block mb-2" for="new-password">New password (10 characters or more)</label>
+                <input required id="new-password" type="password" autocomplete="new-password" minlength="10" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
+              </div>
+              <div>
+                <label class="label text-[10px] text-ink/60 block mb-2" for="confirm-password">New password again</label>
+                <input required id="confirm-password" type="password" autocomplete="new-password" minlength="10" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
+              </div>
+              <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors">Change password</button>
+              <p id="password-status" class="text-[13px] text-ink/60" role="status"></p>
+            </form>
+          </div>
+        </details>
+
       </div>
 
     </section>

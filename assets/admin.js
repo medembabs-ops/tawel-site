@@ -937,6 +937,51 @@ loginForm.addEventListener('submit', async (e) => {
   await Promise.all([loadProductsPanel(), loadContentPanel(), loadLockStatus(), loadAnalytics(), loadOrdersList(), loadNewsletterSignups(), loadVaultImages(), loadLockPhotosPanel(), loadLockPhotosAlternateToggle()]);
 });
 
+// Each login changes its own password. The current one is checked first, so an
+// unattended signed-in screen is not enough to take the account over.
+const passwordForm = document.getElementById('password-form');
+const passwordStatus = document.getElementById('password-status');
+
+passwordForm.closest('details').addEventListener('toggle', async () => {
+  const { data } = await supabaseClient.auth.getSession();
+  const email = data.session?.user.email || '';
+  document.getElementById('password-account').textContent = email || 'your login';
+  document.getElementById('password-username').value = email;
+});
+
+passwordForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const button = passwordForm.querySelector('button');
+  const say = (text, isError) => {
+    passwordStatus.textContent = text;
+    passwordStatus.classList.toggle('text-bordeaux', isError);
+  };
+  const current = document.getElementById('current-password').value;
+  const next = document.getElementById('new-password').value;
+  if (next.length < 10) return say('Use at least 10 characters.', true);
+  if (next !== document.getElementById('confirm-password').value) return say('The new passwords do not match.', true);
+  if (next === current) return say('Choose a password you are not already using.', true);
+
+  button.disabled = true;
+  say('Changing…', false);
+  try {
+    const { data } = await supabaseClient.auth.getSession();
+    const email = data.session?.user.email;
+    if (!email) return say('Your session has ended. Log in again first.', true);
+    const { error: wrong } = await supabaseClient.auth.signInWithPassword({ email, password: current });
+    if (wrong) return say(wrong.code === 'invalid_credentials' ? 'The current password is not right.' : wrong.message, true);
+    const { error } = await supabaseClient.auth.updateUser({ password: next });
+    if (error) return say(`Password not changed: ${error.message}`, true);
+    passwordForm.reset();
+    const { error: stillIn } = await supabaseClient.auth.signOut({ scope: 'others' });
+    say(stillIn ? 'Password changed, but other devices may still be logged in.' : 'Password changed.', false);
+  } catch {
+    say('Could not reach the server. Try your new password before changing it again.', true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 logoutBtn.addEventListener('click', async () => {
   await supabaseClient.auth.signOut();
   showLogin();

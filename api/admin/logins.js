@@ -1,31 +1,16 @@
 // Lists and creates admin logins, and sets a new password for one. Every login has full access to the shop, so
 // only someone already signed in may use this. The secret key stays here.
-const SUPABASE_URL = 'https://swncfkwtfhbiqxfgbaff.supabase.co';
-
-const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
-
-function auth(path, token, options = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  // Older service_role keys are tokens and also go in Authorization.
-  const bearer = token || (key.startsWith('eyJ') ? key : '');
-  return fetch(SUPABASE_URL + '/auth/v1/' + path, {
-    ...options,
-    headers: { apikey: key, 'Content-Type': 'application/json', ...(bearer && { Authorization: 'Bearer ' + bearer }) },
-  });
-}
+import { auth, json, signedInUser } from '../../worker/admin-auth.js';
 
 async function handle(request) {
   if (!['GET', 'POST', 'PUT'].includes(request.method)) return json({ error: 'Method not allowed.' }, 405);
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'Admin logins are not connected yet.' }, 503);
 
-  const token = /^Bearer (\S+)$/.exec(request.headers.get('authorization') || '')?.[1];
-  const caller = token && await auth('user', token);
-  if (caller && caller.status >= 500) throw new Error('auth unavailable');
-  const me = caller?.ok && (await caller.json()).id;
+  const me = await signedInUser(request);
   if (!me) return json({ error: 'Log in again first.' }, 401);
 
   if (request.method === 'GET') {
-    const response = await auth('admin/users?per_page=100');
+    const response = await auth('/auth/v1/admin/users?per_page=100');
     if (!response.ok) throw new Error('list ' + response.status);
     const { users } = await response.json();
     return json({ logins: users.map(({ id, email, last_sign_in_at }) => ({ id, email, last_sign_in_at: last_sign_in_at || null, you: id === me })) });
@@ -42,8 +27,8 @@ async function handle(request) {
     return json({ error: 'Use a password of 10 to 72 characters.' }, 400);
   }
   const response = id
-    ? await auth('admin/users/' + id, '', { method: 'PUT', body: JSON.stringify({ password: body.password }) })
-    : await auth('admin/users', '', { method: 'POST', body: JSON.stringify({ email, password: body.password, email_confirm: true }) });
+    ? await auth('/auth/v1/admin/users/' + id, '', { method: 'PUT', body: JSON.stringify({ password: body.password }) })
+    : await auth('/auth/v1/admin/users', '', { method: 'POST', body: JSON.stringify({ email, password: body.password, email_confirm: true }) });
   if (response.ok) return json({ email: (await response.json()).email || email }, id ? 200 : 201);
   if (response.status === 404) return json({ error: 'That login was not found.' }, 404);
   const problem = await response.json().catch(() => null);

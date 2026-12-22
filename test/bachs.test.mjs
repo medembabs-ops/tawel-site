@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-
-const source = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
-const { default: worker } = await import('data:text/javascript,' + encodeURIComponent(source));
+import worker from '../worker/index.js';
 
 const env = {
   BACHS_SECRET_KEY: 'sk_sandbox_fixture',
@@ -74,6 +71,11 @@ function setUp(t) {
           checkout_id: CHECKOUT_ID, reference: state.order.reference, status: state.sessionStatus,
           payment_status: state.paymentStatus, amount: state.sessionAmount, currency: 'NGN',
         });
+      case '/emails':
+        assert.equal(url.origin, 'https://api.resend.com');
+        (state.emails ||= []).push({ key: options.headers['Idempotency-Key'], ...JSON.parse(options.body) });
+        if (state.failEmail) throw new TypeError('network');
+        return Response.json({ id: 'email' });
       default:
         assert.fail('Unexpected outbound request ' + url.href);
     }
@@ -255,4 +257,21 @@ test('returns an error for a failed database update so Bachs can retry', async t
   assert.equal((await signedWebhook(collection(state))).status, 200);
   assert.equal(state.order.payment_status, 'paid');
   assert.equal(state.stock, 0);
+});
+
+test('emails the customer once paid, and never fails the payment over it', async t => {
+  const state = setUp(t);
+  const bindings = { ...env, RESEND_API_KEY: 're_fixture' };
+  const { reference } = await initialize(state);
+  state.failEmail = true;
+  assert.equal((await signedWebhook(collection(state), { bindings })).status, 200);
+  assert.equal(state.order.payment_status, 'paid');
+  assert.equal(state.emails.length, 1);
+  const [email] = state.emails;
+  assert.equal(email.key, 'paid-' + reference);
+  assert.deepEqual(email.to, ['buyer@example.com']);
+  assert.match(email.html, /Rugby Polo[\s\S]*Size M, quantity 2[\s\S]*₦136/);
+  assert.match(email.text, /Test address\nLagos 100001\nNigeria/);
+  await signedWebhook(collection(state), { bindings });
+  assert.equal(state.emails.length, 1);
 });

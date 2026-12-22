@@ -344,7 +344,18 @@ ordersListEl.addEventListener('click', async (e) => {
     : await supabaseClient.from('orders').update({ payment_status: action === 'paid' ? 'paid' : 'cancelled' }).eq('id', id).is('paystack_mode', null);
   e.target.disabled = false;
   ordersToast.textContent = error ? `Update failed: ${error.message}` : { ship: 'Marked as shipped.', unship: 'Moved back to To ship.' }[action] || 'Order updated.';
-  if (!error) await loadOrdersList();
+  if (error) return;
+  await loadOrdersList();
+  if (action !== 'ship') return;
+  const { data } = await supabaseClient.auth.getSession();
+  const result = await fetch('/api/admin/order-shipped', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` },
+    body: JSON.stringify({ order_id: id }),
+  }).then((response) => response.json()).catch(() => null);
+  ordersToast.textContent = result?.sent
+    ? 'Marked as shipped, and the customer has been emailed.'
+    : `Marked as shipped, but the customer could not be emailed. ${result?.reason || result?.error || ''}`;
 });
 
 // Spreadsheets run cells that start with these characters, and customers type

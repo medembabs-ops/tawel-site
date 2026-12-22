@@ -1,5 +1,7 @@
 // Tawel Style checkout. The Worker owns order creation and payment reconciliation.
 // Payments run on Bachs hosted checkout, in Nigerian naira.
+import { sendOrderEmail } from './email.js';
+
 const SUPABASE_URL = 'https://swncfkwtfhbiqxfgbaff.supabase.co';
 const BACHS_API = { test: 'https://sandbox-api.bachs.io', live: 'https://api.bachs.io' };
 const BACHS_CHECKOUT = ['https://checkout.bachs.io', 'https://sandbox-checkout.bachs.io'];
@@ -188,7 +190,7 @@ async function initialize(request, env) {
 
 async function findOrder(env, reference) {
   const [order] = await database(env, 'orders', {
-    select: 'reference,amount,currency,paystack_mode,payment_status',
+    select: 'reference,amount,currency,paystack_mode,payment_status,customer_name,customer_email,shipping_address,items',
     reference: 'eq.' + reference,
     limit: '1',
   });
@@ -211,6 +213,7 @@ async function markPaid(env, order) {
     method: 'POST',
     body: JSON.stringify({ order_reference: order.reference }),
   });
+  await sendOrderEmail(env, 'paid', order);
 }
 
 async function verify(request, env) {

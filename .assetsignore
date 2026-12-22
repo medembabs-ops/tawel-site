@@ -25,3 +25,4 @@ api
 vercel.json
 .vercel
 dist
+scripts

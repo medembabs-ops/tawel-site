@@ -60,6 +60,15 @@ webhook destination and signing secret, so do these steps once for each.
 The checkout gives Bachs the customer return addresses, so there is nothing to
 set for those.
 
+### Order emails
+
+`worker/email.js` holds the emails customers get when an order is paid and when
+it is marked shipped in the admin. They are sent through Resend from
+`orders@tawelstyle.com`, so `tawelstyle.com` must be verified there. Add a
+sending key to Vercel as `RESEND_API_KEY`. Without it, orders work and no email
+is sent. To see both emails, run
+`node scripts/send-test-emails.mjs you@example.com`.
+
 ### Stock
 
 A paid order lowers the stock of each piece in it, once per order. Pieces with

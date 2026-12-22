@@ -243,7 +243,7 @@ function orderBadge(order) {
 
 function addressLines(order) {
   const a = order.shipping_address || {};
-  return [order.customer_name, a.address, [a.city, a.postcode].filter(Boolean).join(' '), a.state, a.country].filter(Boolean);
+  return [order.customer_name, a.address, a.landmark && `Near ${a.landmark}`, [a.city, a.postcode].filter(Boolean).join(' '), a.state, a.country, a.phone].filter(Boolean);
 }
 
 function orderMoney(order, amount) {
@@ -283,6 +283,7 @@ function orderRowHtml(order) {
         <div>
           <h2 class="text-[16px] mb-2">Where to send it</h2>
           <address class="not-italic mb-2" data-role="address">${addressLines(order).map(escapeHtml).join('<br>')}</address>
+          ${order.shipping_address?.phone ? `<p><a class="link-btn" href="tel:${escapeAttr(order.shipping_address.phone.replace(/[^\d+]/g, ''))}">Call ${escapeHtml(order.shipping_address.phone)}</a></p>` : ''}
           <p class="mb-3"><a class="link-btn" href="mailto:${encodeURIComponent(order.customer_email)}">${escapeHtml(order.customer_email)}</a></p>
           <p class="soft text-[12px] break-all mb-4">${escapeHtml(order.reference)}${order.shipped_at ? `<br>Shipped ${shortDate(order.shipped_at)}` : ''}</p>
           <div class="flex flex-wrap gap-2">
@@ -301,7 +302,7 @@ function renderOrders() {
   document.getElementById('order-filters').innerHTML = Object.entries(ORDER_FILTERS).map(([key, [label, test]]) => `
     <button type="button" data-filter="${key}" aria-pressed="${key === orderFilter}">${label} <span class="nums">${orders.filter(test).length}</span></button>`).join('');
   const shown = orders.filter(ORDER_FILTERS[orderFilter][1])
-    .filter((order) => !term || [order.customer_name, order.customer_email, order.reference].join(' ').toLowerCase().includes(term));
+    .filter((order) => !term || [order.customer_name, order.customer_email, order.shipping_address?.phone, order.reference].join(' ').toLowerCase().includes(term));
   ordersListEl.innerHTML = shown.map(orderRowHtml).join('');
   ordersListStatusEl.textContent = shown.length ? '' : term ? 'No orders match that search.' : { ship: 'Nothing to ship right now.', all: 'No orders yet.' }[orderFilter] || 'None yet.';
 }
@@ -373,8 +374,8 @@ function downloadCsv(name, rows) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 document.getElementById('orders-export').addEventListener('click', () => downloadCsv('orders', [
-  ['Date', 'Reference', 'Status', 'Name', 'Email', 'Address', 'State', 'Items', 'Currency', 'Delivery', 'Discount code', 'Discount', 'Amount', 'Shipped'],
-  ...orders.map((order) => [order.created_at, order.reference, orderBadge(order)[0], order.customer_name, order.customer_email, addressLines(order).slice(1).join(', '), order.shipping_address?.state,
+  ['Date', 'Reference', 'Status', 'Name', 'Email', 'Phone', 'Address', 'State', 'Items', 'Currency', 'Delivery', 'Discount code', 'Discount', 'Amount', 'Shipped'],
+  ...orders.map((order) => [order.created_at, order.reference, orderBadge(order)[0], order.customer_name, order.customer_email, order.shipping_address?.phone, addressLines(order).slice(1).join(', '), order.shipping_address?.state,
     (order.items || []).map((item) => `${item.qty} x ${item.name || item.id}${item.size ? ` (${item.size})` : ''}`).join('; '), order.currency, order.shipping_address?.delivery_fee, order.discount_code, order.discount, order.amount, order.shipped_at]),
 ]));
 document.getElementById('guests-export').addEventListener('click', () => downloadCsv('guest-list', [['Email', 'Joined'], ...guests.map((guest) => [guest.email, guest.created_at])]));

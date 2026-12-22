@@ -11,7 +11,7 @@ const env = {
 const fixture = {
   customer_name: 'Checkout Tester',
   customer_email: 'buyer@example.com',
-  shipping_address: { address: 'Test address', city: 'Ikeja', state: 'Lagos', postcode: '100001', country: 'Nigeria' },
+  shipping_address: { phone: '0803 123 4567', address: 'Test address', landmark: 'Allen roundabout', city: 'Ikeja', state: 'Lagos', postcode: '100001', country: 'Nigeria' },
   items: [{ id: 'rugby-polo', size: 'M', qty: 2, price: 1 }],
   expected_total: 13600,
 };
@@ -280,7 +280,7 @@ test('emails the customer once paid, and never fails the payment over it', async
   assert.equal(email.key, 'paid-' + reference);
   assert.deepEqual(email.to, ['buyer@example.com']);
   assert.match(email.html, /Rugby Polo[\s\S]*Size M, quantity 2[\s\S]*₦136/);
-  assert.match(email.text, /Test address\nIkeja 100001\nLagos\nNigeria/);
+  assert.match(email.text, /Test address\nNear Allen roundabout\nIkeja 100001\nLagos\nNigeria\n0803 123 4567/);
   await signedWebhook(collection(state), { bindings });
   assert.equal(state.emails.length, 1);
 });
@@ -330,4 +330,15 @@ test('refuses codes that are unknown, off, expired or used up', async t => {
   assert.equal(state.order, undefined);
   state.used = 1;
   assert.equal((await post('discount', { code: 'LIMITED' })).status, 200);
+});
+
+test('needs a real phone number and keeps the landmark optional', async t => {
+  const state = setUp(t);
+  const change = fields => post('initialize', { ...fixture, shipping_address: { ...fixture.shipping_address, ...fields } });
+  for (const phone of [undefined, '', '12345', 'call me maybe', '080312345678901234']) assert.equal((await change({ phone })).status, 400, String(phone));
+  assert.equal((await change({ landmark: 'x'.repeat(251) })).status, 400);
+  assert.equal(state.order, undefined);
+  assert.equal((await change({ phone: '+234 803 123 4567', landmark: '' })).status, 200);
+  assert.equal(state.order.shipping_address.phone, '+234 803 123 4567');
+  assert.equal('landmark' in state.order.shipping_address, false);
 });

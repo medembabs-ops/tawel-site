@@ -185,6 +185,12 @@ async function initialize(request, env) {
   }
   const name = field(body.customer_name, 160);
   const address = Object.fromEntries(ADDRESS_FIELDS.map(key => [key, field(body.shipping_address?.[key], 250)]));
+  // The rider calls this number, so it has to look like one.
+  address.phone = field(body.shipping_address?.phone, 25);
+  if (!/^\+?[\d\s().-]+$/.test(address.phone) || !/^\d{10,15}$/.test(address.phone.replace(/\D/g, ''))) {
+    throw new CheckoutError(400, 'Please enter a valid phone number.');
+  }
+  if (body.shipping_address.landmark) address.landmark = field(body.shipping_address.landmark, 250);
   const [{ items, total: goods }, fee, discount] = await Promise.all([
     priceCart(env, body.items),
     deliveryFee(env, address.state),

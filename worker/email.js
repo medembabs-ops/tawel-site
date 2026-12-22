@@ -19,7 +19,7 @@ const money = (order, amount) => (order.currency === 'NGN' ? '₦' : order.curre
 
 function address(order) {
   const a = order.shipping_address || {};
-  return [order.customer_name, a.address, [a.city, a.postcode].filter(Boolean).join(' '), a.state, a.country].filter(Boolean);
+  return [order.customer_name, a.address, a.landmark && `Near ${a.landmark}`, [a.city, a.postcode].filter(Boolean).join(' '), a.state, a.country, a.phone].filter(Boolean);
 }
 
 // Delivery and discount, for orders that recorded them.

@@ -35,8 +35,12 @@
           <label class="field"><span>First name</span><input required id="first-name" name="first-name" type="text" autocomplete="given-name" /></label>
           <label class="field"><span>Last name</span><input required id="last-name" name="last-name" type="text" autocomplete="family-name" /></label>
         </div>
-        <label class="field"><span>Email</span><input required id="email" name="email" type="email" autocomplete="email" /></label>
+        <div class="grid sm:grid-cols-2 gap-8">
+          <label class="field"><span>Email</span><input required id="email" name="email" type="email" autocomplete="email" /></label>
+          <label class="field"><span>Phone number</span><input required id="phone" name="phone" type="tel" autocomplete="tel" maxlength="25" /></label>
+        </div>
         <label class="field"><span>Address</span><input required id="address" name="address" type="text" autocomplete="street-address" /></label>
+        <label class="field"><span>Nearest landmark (optional)</span><input id="landmark" name="landmark" type="text" autocomplete="off" maxlength="250" /></label>
         <div class="grid sm:grid-cols-3 gap-8">
           <label class="field"><span>City</span><input required id="city" name="city" type="text" autocomplete="address-level2" /></label>
           <label class="field"><span>State</span><select required id="state" name="state" autocomplete="address-level1"><option value="">Choose</option></select></label>
@@ -177,7 +181,7 @@
             customer_name: `${fields.get('first-name')} ${fields.get('last-name')}`,
             customer_email: fields.get('email'),
             shipping_address: Object.fromEntries(
-              [...['address', 'city', 'state', 'postcode'].map(key => [key, fields.get(key)]), ['country', 'Nigeria']],
+              [...['phone', 'address', 'landmark', 'city', 'state', 'postcode'].map(key => [key, fields.get(key)]), ['country', 'Nigeria']],
             ),
             items,
             expected_total: expectedTotal,

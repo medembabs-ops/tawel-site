@@ -228,6 +228,31 @@
 
         <details class="admin-accordion admin-surface bg-white">
           <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
+            <h2 class="font-display text-[16px] text-ink">Admin logins</h2>
+            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M6 9l6 6 6-6"></path>
+            </svg>
+          </summary>
+          <div class="px-6 pb-6 border-t border-blush pt-5">
+            <p class="text-[13px] text-ink/60 mb-4">Every login has full access: prices, orders, customer details and creating more logins.</p>
+            <div id="logins-list" class="space-y-2 mb-6"></div>
+            <form id="login-create-form" class="space-y-5 max-w-sm" autocomplete="off">
+              <div>
+                <label class="label text-[10px] text-ink/60 block mb-2" for="new-login-email">Email for the new login</label>
+                <input required id="new-login-email" type="email" autocomplete="off" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
+              </div>
+              <div>
+                <label class="label text-[10px] text-ink/60 block mb-2" for="new-login-password">Temporary password (10 characters or more)</label>
+                <input required id="new-login-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
+              </div>
+              <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors">Create login</button>
+              <p id="logins-status" class="text-[13px] text-ink/60" role="status"></p>
+            </form>
+          </div>
+        </details>
+
+        <details class="admin-accordion admin-surface bg-white">
+          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
             <h2 class="font-display text-[16px] text-ink">Change password</h2>
             <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
               <path d="M6 9l6 6 6-6"></path>

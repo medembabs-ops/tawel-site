@@ -937,6 +937,64 @@ loginForm.addEventListener('submit', async (e) => {
   await Promise.all([loadProductsPanel(), loadContentPanel(), loadLockStatus(), loadAnalytics(), loadOrdersList(), loadNewsletterSignups(), loadVaultImages(), loadLockPhotosPanel(), loadLockPhotosAlternateToggle()]);
 });
 
+// Creating a login needs the secret key, so api/admin/logins.js does it after
+// checking who is asking.
+const loginCreateForm = document.getElementById('login-create-form');
+const loginsList = document.getElementById('logins-list');
+const loginsStatus = document.getElementById('logins-status');
+
+function sayLogins(text, isError = false) {
+  loginsStatus.textContent = text;
+  loginsStatus.classList.toggle('text-bordeaux', isError);
+}
+
+async function loginsRequest(options = {}) {
+  const { data } = await supabaseClient.auth.getSession();
+  const response = await fetch('/api/admin/logins', {
+    ...options,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` },
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) throw new Error(result?.error || 'Could not reach the login service. Please try again.');
+  return result;
+}
+
+async function loadLogins() {
+  const { logins } = await loginsRequest();
+  loginsList.innerHTML = logins.map(({ email, last_sign_in_at }) => `
+    <div class="border border-blush p-4 flex items-center justify-between gap-4">
+      <p class="text-[13px] truncate">${escapeHtml(email)}</p>
+      <p class="text-[11px] text-ink/50 flex-shrink-0">${last_sign_in_at ? 'Last in ' + new Date(last_sign_in_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Never signed in'}</p>
+    </div>`).join('');
+}
+
+loginCreateForm.closest('details').addEventListener('toggle', (e) => {
+  if (e.target.open) loadLogins().catch((error) => sayLogins(error.message, true));
+});
+
+loginCreateForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const button = loginCreateForm.querySelector('button');
+  button.disabled = true;
+  sayLogins('Creating…');
+  try {
+    const { email } = await loginsRequest({
+      method: 'POST',
+      body: JSON.stringify({
+        email: document.getElementById('new-login-email').value,
+        password: document.getElementById('new-login-password').value,
+      }),
+    });
+    loginCreateForm.reset();
+    sayLogins(`Login created for ${email}. Ask them to change the password after signing in.`);
+    await loadLogins().catch(() => {});
+  } catch (error) {
+    sayLogins(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 // Each login changes its own password. The current one is checked first, so an
 // unattended signed-in screen is not enough to take the account over.
 const passwordForm = document.getElementById('password-form');

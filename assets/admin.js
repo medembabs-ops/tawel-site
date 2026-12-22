@@ -218,6 +218,7 @@ function renderOverview() {
   const attention = [
     oversold.length && ['orders', `${plural(oversold.length, 'order')} oversold`, 'Restock or refund before shipping.'],
     toShip.length && ['orders', `${plural(toShip.length, 'order')} to ship`, 'Paid and waiting to be sent.'],
+    deliveryFees && !Object.keys(deliveryFees).length && ['delivery', 'No delivery fees set', 'Delivery is free until you add them.'],
     soldOut.length && ['products', `${plural(soldOut.length, 'product')} sold out`, names(soldOut)],
     low.length && ['products', `${plural(low.length, 'product')} running low`, names(low)],
     untracked.length && ['products', `${plural(untracked.length, 'product')} without a stock number`, 'These never show as sold out.'],
@@ -242,7 +243,7 @@ function orderBadge(order) {
 
 function addressLines(order) {
   const a = order.shipping_address || {};
-  return [order.customer_name, a.address, [a.city, a.postcode].filter(Boolean).join(' '), a.country].filter(Boolean);
+  return [order.customer_name, a.address, [a.city, a.postcode].filter(Boolean).join(' '), a.state, a.country].filter(Boolean);
 }
 
 function orderMoney(order, amount) {
@@ -275,6 +276,8 @@ function orderRowHtml(order) {
           <h2 class="text-[16px] mb-2">What to send</h2>
           <ul class="list">${items.map((item) => `
             <li class="flex justify-between gap-4 py-2"><span>${escapeHtml(item.name || item.id)}<span class="block soft text-[13px]">${item.size ? `Size ${escapeHtml(item.size)}, ` : ''}quantity ${Number(item.qty)}</span></span><span class="nums">${orderMoney(order, Number(item.price) * Number(item.qty))}</span></li>`).join('')}
+            ${order.shipping_address?.delivery_fee === undefined ? '' : `<li class="flex justify-between gap-4 py-2"><span>Delivery</span><span class="nums">${order.shipping_address.delivery_fee ? orderMoney(order, order.shipping_address.delivery_fee) : 'Free'}</span></li>`}
+            ${order.discount_code ? `<li class="flex justify-between gap-4 py-2"><span>Discount ${escapeHtml(order.discount_code)}</span><span class="nums">-${orderMoney(order, order.discount)}</span></li>` : ''}
           </ul>
         </div>
         <div>
@@ -313,6 +316,7 @@ async function loadOrdersList() {
   orders = data || [];
   renderOrders();
   renderOverview();
+  renderDiscounts();
 }
 
 document.getElementById('order-search').addEventListener('input', renderOrders);
@@ -369,9 +373,9 @@ function downloadCsv(name, rows) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 document.getElementById('orders-export').addEventListener('click', () => downloadCsv('orders', [
-  ['Date', 'Reference', 'Status', 'Name', 'Email', 'Address', 'Items', 'Currency', 'Amount', 'Shipped'],
-  ...orders.map((order) => [order.created_at, order.reference, orderBadge(order)[0], order.customer_name, order.customer_email, addressLines(order).slice(1).join(', '),
-    (order.items || []).map((item) => `${item.qty} x ${item.name || item.id}${item.size ? ` (${item.size})` : ''}`).join('; '), order.currency, order.amount, order.shipped_at]),
+  ['Date', 'Reference', 'Status', 'Name', 'Email', 'Address', 'State', 'Items', 'Currency', 'Delivery', 'Discount code', 'Discount', 'Amount', 'Shipped'],
+  ...orders.map((order) => [order.created_at, order.reference, orderBadge(order)[0], order.customer_name, order.customer_email, addressLines(order).slice(1).join(', '), order.shipping_address?.state,
+    (order.items || []).map((item) => `${item.qty} x ${item.name || item.id}${item.size ? ` (${item.size})` : ''}`).join('; '), order.currency, order.shipping_address?.delivery_fee, order.discount_code, order.discount, order.amount, order.shipped_at]),
 ]));
 document.getElementById('guests-export').addEventListener('click', () => downloadCsv('guest-list', [['Email', 'Joined'], ...guests.map((guest) => [guest.email, guest.created_at])]));
 
@@ -568,6 +572,112 @@ function debutCardHtml(imageRow, subtitleRow, index) {
   `;
 }
 
+// ---- Delivery fees, one per state (see assets/states.js)
+const deliveryForm = document.getElementById('delivery-form');
+const deliveryStatus = document.getElementById('delivery-status');
+let deliveryFees = null;
+
+function renderDelivery(fees) {
+  deliveryFees = fees;
+  const count = Object.keys(fees).length;
+  document.getElementById('delivery-state').textContent = count
+    ? `You deliver to ${count} of ${NIGERIAN_STATES.length} states.`
+    : 'No fees yet, so delivery is free to every state.';
+  document.getElementById('delivery-list').innerHTML = NIGERIAN_STATES.map((state) => `
+    <label class="flex items-center justify-between gap-3"><span>${state}</span><input type="number" min="0" step="1" value="${fees[state] ?? ''}" data-state="${state}" class="field nums !w-28 text-right" /></label>`).join('');
+  renderOverview();
+}
+
+document.getElementById('delivery-fill-btn').addEventListener('click', () => {
+  const fill = document.getElementById('delivery-fill');
+  if (!fill.value || !fill.reportValidity()) return;
+  deliveryForm.querySelectorAll('[data-state]').forEach((input) => { if (input.value === '') input.value = fill.value; });
+  fill.value = '';
+  deliveryStatus.textContent = 'Filled in. Save to use these fees.';
+});
+
+deliveryForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fees = Object.fromEntries([...deliveryForm.querySelectorAll('[data-state]')].filter((input) => input.value !== '').map((input) => [input.dataset.state, Number(input.value)]));
+  const { error } = await supabaseClient.from('site_content').upsert({ key: 'shop.delivery', value: JSON.stringify(fees) });
+  deliveryStatus.textContent = error ? `Save failed: ${error.message}` : 'Delivery fees saved.';
+  if (!error) renderDelivery(fees);
+});
+
+// ---- Discount codes. Only signed-in admins can read them; checkout asks the
+// Worker about one code at a time.
+const discountForm = document.getElementById('discount-form');
+const discountsStatus = document.getElementById('discounts-status');
+const discountKind = document.getElementById('discount-kind');
+let discounts = [];
+
+function renderDiscounts() {
+  document.getElementById('discounts-list').innerHTML = discounts.map((discount) => {
+    const used = orders.filter((order) => isPaid(order) && order.discount_code === discount.code).length;
+    const expired = discount.expires_at && new Date(discount.expires_at) < new Date();
+    const usedUp = discount.max_uses && used >= discount.max_uses;
+    const [state, tone] = !discount.active ? ['Off', ''] : expired ? ['Expired', ''] : usedUp ? ['Used up', ''] : ['On', 'badge-good'];
+    return `
+      <div class="px-5 py-4 flex flex-wrap items-center gap-x-6 gap-y-3" data-discount="${escapeAttr(discount.code)}">
+        <div class="basis-full sm:basis-0 sm:flex-1 min-w-0">
+          <p class="font-medium break-all">${escapeHtml(discount.code)} <span class="badge ${tone} ml-1">${state}</span></p>
+          <p class="soft text-[13px]">${discount.kind === 'percent' ? `${Number(discount.percent)}% off` : 'Free delivery'}, used ${used}${discount.max_uses ? ` of ${Number(discount.max_uses)}` : ''} ${used === 1 && !discount.max_uses ? 'time' : 'times'}${discount.expires_at ? `, until ${shortDate(discount.expires_at)}` : ''}</p>
+        </div>
+        <button type="button" class="btn" data-action="toggle">${discount.active ? 'Turn off' : 'Turn on'}</button>
+        <button type="button" class="btn" data-action="delete">Delete</button>
+      </div>`;
+  }).join('');
+}
+
+async function loadDiscounts() {
+  const { data, error } = await supabaseClient.from('discount_codes').select('*').order('created_at', { ascending: false });
+  discounts = data || [];
+  renderDiscounts();
+  document.getElementById('discounts-empty').textContent = error ? `Could not load discount codes: ${error.message}` : discounts.length ? '' : 'No codes yet.';
+}
+
+discountKind.addEventListener('change', () => {
+  const percent = document.getElementById('discount-percent');
+  percent.disabled = discountKind.value !== 'percent';
+  percent.closest('label').classList.toggle('hidden', percent.disabled);
+});
+
+discountForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const value = (id) => document.getElementById(id).value.trim();
+  const code = value('discount-code').toUpperCase();
+  const { error } = await supabaseClient.from('discount_codes').insert({
+    code,
+    kind: discountKind.value,
+    percent: discountKind.value === 'percent' ? Number(value('discount-percent')) : null,
+    max_uses: value('discount-limit') ? Number(value('discount-limit')) : null,
+    // The whole of the last day, Nigerian time.
+    expires_at: value('discount-expires') ? `${value('discount-expires')}T23:59:59+01:00` : null,
+  });
+  discountsStatus.textContent = error ? `Save failed: ${error.code === '23505' ? 'that code already exists.' : error.message}` : `${code} is ready to use.`;
+  if (error) return;
+  discountForm.reset();
+  discountKind.dispatchEvent(new Event('change'));
+  await loadDiscounts();
+});
+
+document.getElementById('discounts-list').addEventListener('click', async (e) => {
+  const action = e.target.getAttribute('data-action');
+  if (!action) return;
+  const { discount: code } = e.target.closest('[data-discount]').dataset;
+  if (action === 'delete' && e.target.dataset.confirm !== 'true') {
+    e.target.textContent = 'Click again to confirm';
+    e.target.dataset.confirm = 'true';
+    return;
+  }
+  const table = supabaseClient.from('discount_codes');
+  const { error } = action === 'delete'
+    ? await table.delete().eq('code', code)
+    : await table.update({ active: !discounts.find((discount) => discount.code === code).active }).eq('code', code);
+  discountsStatus.textContent = error ? `Update failed: ${error.message}` : action === 'delete' ? `${code} deleted.` : `${code} updated.`;
+  if (!error) await loadDiscounts();
+});
+
 async function loadContentPanel() {
   const { data, error } = await supabaseClient.from('site_content').select('*').order('key', { ascending: true });
   if (error) {
@@ -576,6 +686,7 @@ async function loadContentPanel() {
   }
   const rows = data || [];
   const rowsByKey = Object.fromEntries(rows.map((row) => [row.key, row]));
+  renderDelivery(parseDeliveryFees(rowsByKey['shop.delivery']?.value));
 
   // Known image slots (from IMAGE_LABELS) always get a tile, even if the
   // site_content row hasn't been created yet — e.g. a key added to the
@@ -591,7 +702,7 @@ async function loadContentPanel() {
   const debutSubtitleRows = rows.filter((row) => row.key.startsWith('debut.subtitle_'));
   const imageRows = allImageKeys.filter((key) => !key.startsWith('images.debut_')).sort().map(asRow);
 
-  const dbTextRows = rows.filter((row) => !row.key.startsWith('images.') && !row.key.startsWith('debut.subtitle_') && row.key !== 'site.locked' && row.key !== 'lock.photos_alternate');
+  const dbTextRows = rows.filter((row) => !row.key.startsWith('images.') && !row.key.startsWith('debut.subtitle_') && row.key !== 'site.locked' && row.key !== 'shop.delivery' && row.key !== 'lock.photos_alternate');
   const dbTextKeys = new Set(dbTextRows.map((row) => row.key));
   const missingTextRows = Object.keys(KNOWN_TEXT_DEFAULTS)
     .filter((key) => !dbTextKeys.has(key))
@@ -988,7 +1099,7 @@ lockToggleBtn.addEventListener('click', async () => {
   await loadLockStatus();
 });
 
-const loadEverything = () => Promise.all([loadProductsPanel(), loadContentPanel(), loadLockStatus(), loadOrdersList(), loadNewsletterSignups(), loadVaultImages(), loadLockPhotosPanel(), loadLockPhotosAlternateToggle()]);
+const loadEverything = () => Promise.all([loadDiscounts(), loadProductsPanel(), loadContentPanel(), loadLockStatus(), loadOrdersList(), loadNewsletterSignups(), loadVaultImages(), loadLockPhotosPanel(), loadLockPhotosAlternateToggle()]);
 
 loginForm.addEventListener('submit', async (e) => {
   e.preventDefault();

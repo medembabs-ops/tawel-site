@@ -11,7 +11,7 @@ const env = {
 const fixture = {
   customer_name: 'Checkout Tester',
   customer_email: 'buyer@example.com',
-  shipping_address: { address: 'Test address', city: 'Lagos', postcode: '100001', country: 'Nigeria' },
+  shipping_address: { address: 'Test address', city: 'Ikeja', state: 'Lagos', postcode: '100001', country: 'Nigeria' },
   items: [{ id: 'rugby-polo', size: 'M', qty: 2, price: 1 }],
   expected_total: 13600,
 };
@@ -37,6 +37,11 @@ function setUp(t) {
         return Response.json([{
           id: 'rugby-polo', name: 'Rugby Polo', sizes: ['M', 'L'], price: 68, stock: state.stock,
         }]);
+      case '/rest/v1/site_content':
+        assert.equal(url.searchParams.get('key'), 'eq.shop.delivery');
+        return Response.json(state.fees === undefined ? [] : [{ value: state.fees }]);
+      case '/rest/v1/discount_codes':
+        return Response.json((state.codes || []).filter(row => 'eq.' + row.code === url.searchParams.get('code')));
       case '/rest/v1/orders':
         assert.equal(options.headers.apikey, env.SUPABASE_SERVICE_ROLE_KEY);
         assert.equal(options.headers.Authorization, undefined, 'new Supabase secret keys go in apikey only');
@@ -45,6 +50,10 @@ function setUp(t) {
           return new Response(null, { status: 201 });
         }
         assert.equal(options.method, undefined, 'only the database function may mark an order paid');
+        if (url.searchParams.has('discount_code')) {
+          assert.equal(url.searchParams.get('payment_status'), 'eq.paid');
+          return Response.json(Array.from({ length: state.used || 0 }, (_, id) => ({ id })));
+        }
         assert.equal(url.searchParams.get('reference'), 'eq.' + state.order.reference);
         return Response.json([state.order]);
       case '/rest/v1/rpc/mark_order_paid':
@@ -271,7 +280,54 @@ test('emails the customer once paid, and never fails the payment over it', async
   assert.equal(email.key, 'paid-' + reference);
   assert.deepEqual(email.to, ['buyer@example.com']);
   assert.match(email.html, /Rugby Polo[\s\S]*Size M, quantity 2[\s\S]*₦136/);
-  assert.match(email.text, /Test address\nLagos 100001\nNigeria/);
+  assert.match(email.text, /Test address\nIkeja 100001\nLagos\nNigeria/);
   await signedWebhook(collection(state), { bindings });
   assert.equal(state.emails.length, 1);
+});
+
+test('adds the fee the owner set for the state', async t => {
+  const state = setUp(t);
+  state.fees = JSON.stringify({ Lagos: 2500, Oyo: 0 });
+  assert.equal((await post('initialize', fixture)).status, 409, 'a total without the fee is refused');
+  assert.equal((await post('initialize', { ...fixture, expected_total: 13600 + 250000 })).status, 200);
+  assert.equal(state.order.amount, 2636);
+  assert.equal(state.order.shipping_address.delivery_fee, 2500);
+  assert.equal(state.session.pricing.amount, '2636.00');
+  const to = name => ({ ...fixture, shipping_address: { ...fixture.shipping_address, state: name } });
+  assert.equal((await post('initialize', to('Oyo'))).status, 200);
+  state.order = undefined;
+  for (const name of ['Kano', 'constructor']) assert.equal((await post('initialize', to(name))).status, 409);
+  state.fees = 'broken';
+  assert.equal((await post('initialize', fixture)).status, 503);
+  assert.equal(state.order, undefined);
+});
+
+test('applies a percentage to the pieces and free delivery to the fee', async t => {
+  const state = setUp(t);
+  state.fees = JSON.stringify({ Lagos: 2500 });
+  const code = { active: true, max_uses: null, expires_at: null, percent: null };
+  state.codes = [{ ...code, code: 'TEN', kind: 'percent', percent: 10 }, { ...code, code: 'SHIPFREE', kind: 'free_delivery' }];
+  assert.deepEqual(await (await post('discount', { code: ' ten ' })).json(), { code: 'TEN', kind: 'percent', percent: 10 });
+  assert.equal((await post('initialize', { ...fixture, discount_code: 'ten', expected_total: 12240 + 250000 })).status, 200);
+  assert.deepEqual([state.order.amount, state.order.discount_code, state.order.discount], [2622.4, 'TEN', 13.6]);
+  assert.equal((await post('initialize', { ...fixture, discount_code: 'SHIPFREE', expected_total: 13600 })).status, 200);
+  assert.deepEqual([state.order.amount, state.order.discount], [136, 2500]);
+});
+
+test('refuses codes that are unknown, off, expired or used up', async t => {
+  const state = setUp(t);
+  const code = { kind: 'percent', percent: 10, active: true, max_uses: null, expires_at: null };
+  state.codes = [
+    { ...code, code: 'OFF', active: false },
+    { ...code, code: 'OLD', expires_at: '2020-01-01T00:00:00Z' },
+    { ...code, code: 'LIMITED', max_uses: 2 },
+  ];
+  state.used = 2;
+  for (const name of ['NOPE', 'OFF', 'OLD', 'LIMITED', 'x&select=*', 7]) {
+    assert.equal((await post('discount', { code: name })).status, 409, String(name));
+    assert.equal((await post('initialize', { ...fixture, discount_code: name, expected_total: 12240 })).status, 409);
+  }
+  assert.equal(state.order, undefined);
+  state.used = 1;
+  assert.equal((await post('discount', { code: 'LIMITED' })).status, 200);
 });

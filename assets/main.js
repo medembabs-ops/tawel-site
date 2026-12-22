@@ -322,7 +322,7 @@ function renderBag() {
     ${lines.length ? `
       <div class="bag-foot">
         <div class="flex justify-between mb-1"><span>Subtotal</span><span class="tabular-nums">${formatPrice(cartSubtotal())}</span></div>
-        <p class="soft text-[13px] mb-5">Shipping and taxes calculated at checkout.</p>
+        <p class="soft text-[13px] mb-5">Delivery is added at checkout.</p>
         <a href="checkout.html" class="btn caps w-full">Checkout</a>
         <div class="text-center mt-3"><a href="cart.html" class="link caps">View bag</a></div>
       </div>` : ''}`;

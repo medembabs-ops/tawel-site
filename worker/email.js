@@ -19,7 +19,16 @@ const money = (order, amount) => (order.currency === 'NGN' ? '₦' : order.curre
 
 function address(order) {
   const a = order.shipping_address || {};
-  return [order.customer_name, a.address, [a.city, a.postcode].filter(Boolean).join(' '), a.country].filter(Boolean);
+  return [order.customer_name, a.address, [a.city, a.postcode].filter(Boolean).join(' '), a.state, a.country].filter(Boolean);
+}
+
+// Delivery and discount, for orders that recorded them.
+function extras(order) {
+  const fee = order.shipping_address?.delivery_fee;
+  return [
+    fee === undefined ? null : ['Delivery', fee ? money(order, fee) : 'Free'],
+    order.discount_code ? [`Discount ${order.discount_code}`, '-' + money(order, order.discount)] : null,
+  ].filter(Boolean);
 }
 
 const row = (content, style = '') => `<tr><td style="padding:0 40px;${style}" class="pad">${content}</td></tr>`;
@@ -52,7 +61,8 @@ function layout({ order, preview, title, intro, photo, photoAlt, itemsTitle }) {
 <tr><td><img src="${SITE}/assets/img/email/${photo}" width="600" alt="${esc(photoAlt)}" style="display:block;width:100%;height:auto;border:0"></td></tr>
 ${row(`<h1 class="title" style="margin:0 0 14px;font:400 38px/1.12 ${SERIF};letter-spacing:-0.02em;color:${BORDEAUX}">${esc(title)}</h1>
 <p style="margin:0;font:400 16px/1.65 ${SANS};color:${INK}">${esc(intro)}</p>`, 'padding-top:40px;padding-bottom:36px;')}
-${row(`${heading(itemsTitle)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${items}
+${row(`${heading(itemsTitle)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${items}${extras(order).map(([label, value]) => `
+    <tr><td style="padding:14px 0;border-top:1px solid ${RULE};font:400 15px/1.5 ${SANS};color:${INK}">${esc(label)}</td><td align="right" style="padding:14px 0;border-top:1px solid ${RULE};font:400 15px/1.5 ${SANS};color:${INK};white-space:nowrap">${esc(value)}</td></tr>`).join('')}
     <tr><td style="padding:16px 0 0;border-top:1px solid ${INK};font:600 16px/1.5 ${SANS};color:${INK}">Total paid</td><td align="right" style="padding:16px 0 0;border-top:1px solid ${INK};font:600 16px/1.5 ${SANS};color:${INK};white-space:nowrap">${esc(money(order, order.amount))}</td></tr></table>`, 'padding-bottom:36px;')}
 ${row(`${heading('Delivering to')}<p style="margin:0;font:400 15px/1.65 ${SANS};color:${INK}">${address(order).map(esc).join('<br>')}</p>`, 'padding-bottom:36px;')}
 ${row(`<p style="margin:0;font:400 14px/1.65 ${SANS};color:${SOFT}">Questions about your order? Reply to this email and we will help.<br>Order reference: <span style="word-break:break-all">${esc(order.reference)}</span></p>`, 'padding-bottom:40px;')}
@@ -67,6 +77,7 @@ ${stripe}
 function plainText({ order, title, intro, itemsTitle }) {
   return [title, '', intro, '', itemsTitle,
     ...order.items.map((item) => `- ${item.name}${item.size ? `, size ${item.size}` : ''}, quantity ${item.qty}: ${money(order, item.price * item.qty)}`),
+    ...extras(order).map(([label, value]) => `${label}: ${value}`),
     `Total paid: ${money(order, order.amount)}`, '', 'Delivering to', ...address(order), '',
     'Questions about your order? Reply to this email.', `Order reference: ${order.reference}`, '', SITE].join('\n');
 }

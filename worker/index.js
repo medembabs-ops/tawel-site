@@ -9,7 +9,7 @@ const CURRENCY = 'NGN';
 const REFERENCE = /^TS-PAY-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const CHECKOUT_ID = /^chk_[A-Za-z0-9_-]{1,128}$/;
 const PAID = ['succeeded', 'accepted', 'overpaid', 'paid'];
-const ADDRESS_FIELDS = ['address', 'city', 'postcode', 'country'];
+const ADDRESS_FIELDS = ['address', 'city', 'state', 'postcode', 'country'];
 
 class CheckoutError extends Error {
   constructor(status, message) {
@@ -135,6 +135,48 @@ async function priceCart(env, cart) {
   return { items, total };
 }
 
+// The owner's fee for each state, in naira. A state without one is not
+// delivered to; with none set at all, delivery is free.
+async function deliveryFee(env, state) {
+  const [row] = await database(env, 'site_content', { select: 'value', key: 'eq.shop.delivery', limit: '1' });
+  let fees = {};
+  try {
+    fees = JSON.parse(row?.value || '{}') || {};
+  } catch {
+    console.error('Delivery fees could not be read');
+    throw new CheckoutError(503, 'Checkout is temporarily unavailable. Please try again.');
+  }
+  if (Object.keys(fees).length === 0) return 0;
+  const fee = Object.hasOwn(fees, state) ? minorUnits(fees[state]) : NaN;
+  if (!Number.isSafeInteger(fee) || fee < 0) {
+    throw new CheckoutError(409, 'We do not deliver to that state yet. Please contact Tawel Style.');
+  }
+  return fee;
+}
+
+// A code that can be used now. Its limit counts paid orders, so checkouts left
+// unfinished never use one up.
+async function findDiscount(env, entered) {
+  const code = typeof entered === 'string' ? entered.trim().toUpperCase() : '';
+  const refuse = () => { throw new CheckoutError(409, 'That discount code is not valid.'); };
+  if (!/^[A-Z0-9-]{3,30}$/.test(code)) refuse();
+  const [discount] = await database(env, 'discount_codes', { select: 'code,kind,percent,active,max_uses,expires_at', code: 'eq.' + code, limit: '1' });
+  if (!discount?.active) refuse();
+  if (discount.expires_at && new Date(discount.expires_at) < new Date()) throw new CheckoutError(409, 'That discount code has expired.');
+  if (discount.max_uses) {
+    const used = await database(env, 'orders', { select: 'id', discount_code: 'eq.' + code, payment_status: 'eq.paid', limit: String(discount.max_uses) });
+    if (used.length >= discount.max_uses) throw new CheckoutError(409, 'That discount code has been used up.');
+  }
+  return discount;
+}
+
+// Tells the checkout page what a code gives. The order is priced again, code
+// included, when it is placed.
+async function checkDiscount(request, env) {
+  const { code, kind, percent } = await findDiscount(env, (await readJson(request))?.code);
+  return json({ code, kind, percent });
+}
+
 async function initialize(request, env) {
   const body = await readJson(request);
   const email = field(body?.customer_email, 254);
@@ -143,7 +185,14 @@ async function initialize(request, env) {
   }
   const name = field(body.customer_name, 160);
   const address = Object.fromEntries(ADDRESS_FIELDS.map(key => [key, field(body.shipping_address?.[key], 250)]));
-  const { items, total } = await priceCart(env, body.items);
+  const [{ items, total: goods }, fee, discount] = await Promise.all([
+    priceCart(env, body.items),
+    deliveryFee(env, address.state),
+    body.discount_code ? findDiscount(env, body.discount_code) : null,
+  ]);
+  // Percentages come off the pieces, never the delivery.
+  const saved = !discount ? 0 : discount.kind === 'percent' ? Math.round(goods * discount.percent / 100) : fee;
+  const total = goods + fee - saved;
 
   if (body.expected_total !== total) {
     throw new CheckoutError(409, 'Your order total changed. Refresh checkout to review the current prices.');
@@ -156,12 +205,13 @@ async function initialize(request, env) {
       reference,
       customer_name: name,
       customer_email: email,
-      shipping_address: address,
+      shipping_address: { ...address, delivery_fee: fee / 100 },
       items,
       amount: total / 100,
       currency: CURRENCY,
       paystack_mode: paymentMode(env),
       payment_status: 'pending',
+      ...(discount && { discount_code: discount.code, discount: saved / 100 }),
     }),
   });
 
@@ -190,7 +240,7 @@ async function initialize(request, env) {
 
 async function findOrder(env, reference) {
   const [order] = await database(env, 'orders', {
-    select: 'reference,amount,currency,paystack_mode,payment_status,customer_name,customer_email,shipping_address,items',
+    select: '*',
     reference: 'eq.' + reference,
     limit: '1',
   });
@@ -319,6 +369,7 @@ async function webhook(request, env) {
 
 const routes = {
   '/api/bachs/initialize': initialize,
+  '/api/bachs/discount': checkDiscount,
   '/api/bachs/verify': verify,
   '/api/bachs/webhook': webhook,
 };

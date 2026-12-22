@@ -64,6 +64,8 @@
       <a href="#overview" data-nav="overview">Overview</a>
       <a href="#orders" data-nav="orders">Orders<span id="to-ship-count" class="side-count"></span></a>
       <a href="#products" data-nav="products">Products</a>
+      <a href="#delivery" data-nav="delivery">Delivery</a>
+      <a href="#discounts" data-nav="discounts">Discounts</a>
       <a href="#guests" data-nav="guests">Guest list</a>
       <p>Website</p>
       <a href="#text" data-nav="text">Text</a>
@@ -136,6 +138,46 @@
       </div>
       <div id="products-list" class="card list overflow-hidden"></div>
       <p id="products-status" class="toast" role="status"></p>
+    </section>
+
+    <section class="panel" data-panel="delivery" aria-label="Delivery" hidden>
+      <div class="mb-6">
+        <h1 class="text-[28px] leading-tight">Delivery</h1>
+        <p class="soft mt-1 max-w-xl">What customers pay for delivery to each state, once per order. Type 0 for free delivery. Leave a state empty if you don't deliver there.</p>
+      </div>
+      <p id="delivery-state" class="card px-5 py-4 mb-5"></p>
+      <form id="delivery-form">
+        <div class="card p-5 mb-5 flex flex-wrap items-end gap-3">
+          <label class="block"><span class="field-label">Same fee for every empty state (₦)</span><input id="delivery-fill" type="number" min="0" step="1" class="field sm:!w-64" /></label>
+          <button id="delivery-fill-btn" type="button" class="btn">Fill empty states</button>
+        </div>
+        <div id="delivery-list" class="card p-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-3"></div>
+        <button type="submit" class="btn btn-primary mt-6">Save delivery fees</button>
+      </form>
+      <p id="delivery-status" class="toast" role="status"></p>
+    </section>
+
+    <section class="panel" data-panel="discounts" aria-label="Discounts" hidden>
+      <div class="mb-6">
+        <h1 class="text-[28px] leading-tight">Discounts</h1>
+        <p class="soft mt-1 max-w-xl">Codes customers type at checkout. One code per order.</p>
+      </div>
+      <div class="card overflow-hidden mb-6">
+        <div id="discounts-list" class="list"></div>
+        <p id="discounts-empty" class="empty" role="status"></p>
+      </div>
+      <form id="discount-form" class="card p-6 max-w-2xl">
+        <h2 class="text-[18px] mb-5">Create a code</h2>
+        <div class="grid sm:grid-cols-2 gap-5 mb-6">
+          <label class="block"><span class="field-label">Code</span><input id="discount-code" type="text" required minlength="3" maxlength="30" pattern="[A-Za-z0-9\-]+" title="Letters, numbers and dashes" placeholder="WELCOME10" autocomplete="off" class="field" /></label>
+          <label class="block"><span class="field-label">What it gives</span><select id="discount-kind" class="field"><option value="percent">Percent off the pieces</option><option value="free_delivery">Free delivery</option></select></label>
+          <label class="block"><span class="field-label">Percent off (1 to 90)</span><input id="discount-percent" type="number" required min="1" max="90" step="1" class="field" /></label>
+          <label class="block"><span class="field-label">How many orders can use it (optional)</span><input id="discount-limit" type="number" min="1" step="1" placeholder="No limit" class="field" /></label>
+          <label class="block"><span class="field-label">Last day it works (optional)</span><input id="discount-expires" type="date" class="field" /></label>
+        </div>
+        <button type="submit" class="btn btn-primary">Create code</button>
+      </form>
+      <p id="discounts-status" class="toast" role="status"></p>
     </section>
 
     <section class="panel" data-panel="guests" aria-label="Guest list" hidden>
@@ -277,6 +319,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-client.js"></script>
+<script src="assets/states.js"></script>
 <script src="assets/admin.js"></script>
 </body>
 </html>

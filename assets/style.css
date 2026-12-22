@@ -34,7 +34,7 @@ h1, h2, .serif { font-family: 'Playfair Display', serif; font-weight: 400; lette
 .field { display: block; width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid #CFC4BE; border-radius: 4px; background: var(--white); font-size: 14px; line-height: 1.5; transition: border-color 0.15s ease; }
 .field:hover { border-color: var(--ink-soft); }
 .field:focus { outline: 2px solid var(--bordeaux); outline-offset: -1px; border-color: var(--bordeaux); }
-.field:read-only { background: var(--ivory); }
+input.field:read-only { background: var(--ivory); }
 .field-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--ink); }
 @media (max-width: 899px) { .field { font-size: 16px; } }
 

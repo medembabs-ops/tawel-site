@@ -503,7 +503,7 @@ dialog.sheet[open] { transform: none; }
 /* ---------- Forms ---------- */
 .field { display: block; }
 .field > span { display: block; font-family: var(--label); font-size: 14px; color: var(--ink-soft); }
-.field input, .field textarea {
+.field input, .field textarea, .field select {
   width: 100%;
   background: transparent;
   border: 0;
@@ -515,9 +515,10 @@ dialog.sheet[open] { transform: none; }
   outline: none;
   resize: vertical;
 }
-.field input, .field textarea { transition: border-color 0.2s ease, box-shadow 0.2s ease; }
-.field input:hover, .field textarea:hover { border-color: var(--ink); }
-.field input:focus, .field textarea:focus { border-color: var(--bordeaux); box-shadow: 0 1px 0 var(--bordeaux); }
+.field input, .field textarea, .field select { transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+.field select { appearance: none; padding-right: 24px; text-overflow: ellipsis; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231A1315' stroke-width='1.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right center / 18px; }
+.field input:hover, .field textarea:hover, .field select:hover { border-color: var(--ink); }
+.field input:focus, .field textarea:focus, .field select:focus { border-color: var(--bordeaux); box-shadow: 0 1px 0 var(--bordeaux); }
 
 /* ---------- The house ---------- */
 .house-open h1 { padding: clamp(48px, 12vw, 96px) var(--gutter); color: var(--bordeaux); font-size: clamp(40px, 5.2vw, 92px); }

@@ -30,7 +30,10 @@ instead of steps 1 and 2.
 3. In the same editor, run
    [the order shipping migration](supabase/migrations/20261222_order_shipping.sql).
    Without it, the admin works but has no **Mark as shipped** button.
-4. From the repository root, run `vercel deploy --prod` while signed in to the
+4. In the same editor, run
+   [the discount codes migration](supabase/migrations/20261222_discount_codes.sql).
+   Without it, checkout works but no code can be created or used.
+5. From the repository root, run `vercel deploy --prod` while signed in to the
    Vercel account that owns the project. Run `vercel deploy` for a preview, which
    only people with access to the Vercel project can open.
 

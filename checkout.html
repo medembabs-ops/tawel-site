@@ -39,9 +39,10 @@
         <label class="field"><span>Address</span><input required id="address" name="address" type="text" autocomplete="street-address" /></label>
         <div class="grid sm:grid-cols-3 gap-8">
           <label class="field"><span>City</span><input required id="city" name="city" type="text" autocomplete="address-level2" /></label>
+          <label class="field"><span>State</span><select required id="state" name="state" autocomplete="address-level1"><option value="">Choose</option></select></label>
           <label class="field"><span>Postcode</span><input required id="postcode" name="postcode" type="text" autocomplete="postal-code" /></label>
-          <label class="field"><span>Country</span><input required id="country" name="country" type="text" autocomplete="country-name" /></label>
         </div>
+        <p id="delivery-note" class="soft text-[14px] !-mt-3">We deliver within Nigeria.</p>
         <div>
           <button type="submit" class="btn caps w-full mt-2">Place order</button>
           <p id="checkout-error" role="alert" class="hidden text-[14px] text-bordeaux mt-4"></p>
@@ -52,7 +53,16 @@
     <aside class="bg-ivory p-7 md:p-9 min-[900px]:sticky min-[900px]:top-[calc(var(--header-h)+32px)]">
       <div class="flex items-baseline justify-between"><h2 class="caps">Your order</h2><a href="cart.html" class="link text-[13px]">Edit bag</a></div>
       <div id="summary-items"></div>
-      <div class="flex justify-between text-[16px] pt-5 border-t border-[#CFC5C2]"><span>Total</span><span id="summary-total" class="tabular-nums"></span></div>
+      <form id="discount-form" class="flex items-end gap-4 pt-5 pb-6 border-t border-[#CFC5C2]">
+        <label class="field flex-1"><span>Discount code</span><input id="discount-code" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" class="uppercase !bg-transparent" /></label>
+        <button type="submit" class="link caps min-h-[44px]">Apply</button>
+      </form>
+      <p id="discount-message" class="text-[14px] -mt-2 pb-5 empty:hidden" role="status"></p>
+      <div class="flex justify-between text-[14px] pt-5 border-t border-[#CFC5C2]"><span>Subtotal</span><span id="summary-subtotal" class="tabular-nums"></span></div>
+      <div class="flex justify-between gap-4 text-[14px] pt-2"><span>Delivery</span><span id="summary-delivery" class="tabular-nums text-right"></span></div>
+      <div id="summary-discount-row" class="hidden flex justify-between gap-4 text-[14px] pt-2"><span>Discount</span><span id="summary-discount" class="tabular-nums"></span></div>
+      <div class="h-4"></div>
+      <div class="flex justify-between text-[16px] pt-4 border-t border-[#CFC5C2]"><span>Total</span><span id="summary-total" class="tabular-nums"></span></div>
     </aside>
 
   </div>
@@ -64,6 +74,7 @@
 <script src="assets/supabase-client.js"></script>
 <script src="assets/products.js"></script>
 <script src="assets/site-content.js"></script>
+<script src="assets/states.js"></script>
 <script src="assets/main.js"></script>
 <script>
   bootPage(async () => {
@@ -71,9 +82,28 @@
 
     let lines;
     let expectedTotal;
+    let discount = null;
+    let payLabel = 'Place order';
+    const fees = parseDeliveryFees(SITE_CONTENT['shop.delivery']);
+    const charged = Object.keys(fees).length > 0;
+    const stateField = document.getElementById('state');
+    stateField.insertAdjacentHTML('beforeend', NIGERIAN_STATES.map((state) => {
+      const closed = charged && !(state in fees);
+      return `<option value="${state}" ${closed ? 'disabled' : ''}>${state}${closed ? ' (no delivery yet)' : ''}</option>`;
+    }).join(''));
+    stateField.addEventListener('change', renderSummary);
+
     function renderSummary() {
       lines = cartLines();
-      expectedTotal = lines.reduce((sum, line) => sum + Math.round(line.product.price * 100) * line.qty, 0);
+      const subtotal = lines.reduce((sum, line) => sum + Math.round(line.product.price * 100) * line.qty, 0);
+      const fee = charged ? fees[stateField.value] : 0;
+      const delivery = Math.round((fee || 0) * 100);
+      const saved = !discount ? 0 : discount.kind === 'percent' ? Math.round(subtotal * discount.percent / 100) : delivery;
+      expectedTotal = subtotal + delivery - saved;
+      document.getElementById('summary-discount-row').classList.toggle('hidden', !saved);
+      document.getElementById('summary-discount').textContent = '-' + formatPrice(saved / 100);
+      document.getElementById('summary-subtotal').textContent = formatPrice(subtotal / 100);
+      document.getElementById('summary-delivery').textContent = fee === undefined ? 'Choose your state' : fee ? formatPrice(fee) : 'Free';
       document.getElementById('summary-items').innerHTML = lines.map((line) => {
         const { piece, tone } = splitName(line.product);
         return `
@@ -86,8 +116,32 @@
         </div>`;
       }).join('');
       document.getElementById('summary-total').textContent = formatPrice(expectedTotal / 100);
+      // On a phone the summary is below the button, so the button says the total.
+      payLabel = fee === undefined ? 'Place order' : `Pay ${formatPrice(expectedTotal / 100)}`;
+      const pay = document.querySelector('#checkout-form button[type="submit"]');
+      if (!pay.disabled) pay.textContent = payLabel;
       if (lines.length === 0) location.replace('cart.html');
     }
+    const discountMessage = document.getElementById('discount-message');
+    document.getElementById('discount-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('discount-code');
+      discount = null;
+      discountMessage.textContent = '';
+      if (input.value.trim()) {
+        const response = await fetch('/api/bachs/discount', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: input.value }),
+        }).catch(() => null);
+        const result = await response?.json().catch(() => null);
+        if (response?.ok && result?.code) discount = result;
+        discountMessage.textContent = discount
+          ? `${discount.code}: ${discount.kind === 'percent' ? `${discount.percent}% off your pieces` : 'free delivery'}.`
+          : result?.error || 'Could not check that code. Please try again.';
+      }
+      renderSummary();
+    });
     renderSummary();
     if (lines.length === 0) return new Promise(() => {}); // keep the loader up until the browser leaves
 
@@ -98,7 +152,7 @@
     const button = form.querySelector('button[type="submit"]');
     const resetButton = () => {
       button.disabled = false;
-      button.textContent = 'Place order';
+      button.textContent = payLabel;
     };
     window.addEventListener('pageshow', event => {
       if (event.persisted) resetButton();
@@ -123,10 +177,11 @@
             customer_name: `${fields.get('first-name')} ${fields.get('last-name')}`,
             customer_email: fields.get('email'),
             shipping_address: Object.fromEntries(
-              ['address', 'city', 'postcode', 'country'].map(key => [key, fields.get(key)]),
+              [...['address', 'city', 'state', 'postcode'].map(key => [key, fields.get(key)]), ['country', 'Nigeria']],
             ),
             items,
             expected_total: expectedTotal,
+            discount_code: discount?.code,
           }),
         });
         const payment = await response.json().catch(() => null);

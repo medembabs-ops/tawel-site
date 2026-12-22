@@ -27,7 +27,10 @@ instead of steps 1 and 2.
    [the paid order stock migration](supabase/migrations/20261215_paid_order_stock.sql).
    Without it, the Worker cannot mark orders paid, and Bachs retries the webhook
    about five times before giving up.
-3. From the repository root, run `vercel deploy --prod` while signed in to the
+3. In the same editor, run
+   [the order shipping migration](supabase/migrations/20261222_order_shipping.sql).
+   Without it, the admin works but has no **Mark as shipped** button.
+4. From the repository root, run `vercel deploy --prod` while signed in to the
    Vercel account that owns the project. Run `vercel deploy` for a preview, which
    only people with access to the Vercel project can open.
 

@@ -6,6 +6,11 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
+// escapeHtml leaves quotes alone, which would end an attribute early.
+function escapeAttr(str) {
+  return escapeHtml(str).replaceAll('"', '&quot;');
+}
+
 function slugify(str) {
   return (str || '')
     .toLowerCase()
@@ -19,14 +24,14 @@ const IMAGE_LABELS = {
   'images.gold_star': 'Gold star mark',
   'images.lifestyle_seated': 'Homepage — hero photo (fills the first screen, landscape works best)',
   'images.lifestyle_back': 'Homepage — “Curated for the life you love” photo',
-  'images.about_photo': 'About page — photo',
+  'images.about_photo': 'The House — photo',
   'images.lock_logo': 'Locked page — logo',
   'images.lock_tagline': 'Locked page — tagline',
   'images.lock_photo': 'Locked page — photo (fallback, used only if no photos are added below)',
-  'images.debut_1': 'Debut slider — photo 1',
-  'images.debut_2': 'Debut slider — photo 2',
-  'images.debut_3': 'Debut slider — photo 3',
-  'images.debut_4': 'Debut slider — photo 4',
+  'images.debut_1': 'Photo 1',
+  'images.debut_2': 'Photo 2',
+  'images.debut_3': 'Photo 3',
+  'images.debut_4': 'Photo 4',
   'lock.eyebrow': 'Locked page — top eyebrow line',
   'lock.subheading': 'Locked page — subheading',
   'lock.cta': 'Locked page — call to action',
@@ -60,9 +65,6 @@ const loginError = document.getElementById('login-error');
 const analyticsStats = document.getElementById('analytics-stats');
 const ordersChartEl = document.getElementById('orders-chart');
 const analyticsStatus = document.getElementById('analytics-status');
-const conversionValueEl = document.getElementById('conversion-value');
-const conversionBarEl = document.getElementById('conversion-bar');
-const signupGrowthTextEl = document.getElementById('signup-growth-text');
 const productsList = document.getElementById('products-list');
 const productsStatus = document.getElementById('products-status');
 const addProductBtn = document.getElementById('add-product-btn');
@@ -93,7 +95,6 @@ let products = [];
 function showLogin() {
   loginView.classList.remove('hidden');
   adminView.classList.add('hidden');
-  logoutBtn.classList.add('hidden');
 }
 
 function formatCurrency(n) {
@@ -101,34 +102,36 @@ function formatCurrency(n) {
 }
 
 // Plain-SVG area chart — no charting library. `data` is [{ label, value }]:
-// a gradient-filled line, anchored to a baseline, with the exact value
-// available as a native hover tooltip on each point.
+// a gradient-filled line, anchored to a baseline, with the value written over
+// each day that has one.
 function renderAreaChart(container, data) {
-  const width = 640;
-  const chartHeight = 140;
+  // Drawn at its real width, so the text stays readable on a phone.
+  const width = container.clientWidth || 640;
+  const chartHeight = 190;
+  const top = 24;
   const maxValue = Math.max(1, ...data.map((d) => d.value));
   const stepX = data.length > 1 ? width / (data.length - 1) : 0;
 
   const points = data.map((d, i) => [
     data.length > 1 ? i * stepX : width / 2,
-    chartHeight - (d.value / maxValue) * chartHeight,
+    chartHeight - (d.value / maxValue) * (chartHeight - top),
   ]);
 
   const linePath = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const areaPath = `${linePath} L${width},${chartHeight} L0,${chartHeight} Z`;
 
   const dots = points.map(([x, y], i) => `
-    <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="#63010F">
-      <title>${escapeHtml(data[i].label)}: ${data[i].value}</title>
-    </circle>
+    <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="#63010F" />
+    ${data[i].value ? `<text x="${x.toFixed(1)}" y="${(y - 9).toFixed(1)}" font-size="13" font-weight="600" fill="#1A1315" text-anchor="${i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}" font-family="Inter, sans-serif">${data[i].value}</text>` : ''}
   `).join('');
 
-  const labels = points.map(([x], i) => `
-    <text x="${x.toFixed(1)}" y="${chartHeight + 16}" font-size="9" fill="#1A1315" fill-opacity="0.5" text-anchor="middle" font-family="Montserrat, sans-serif">${escapeHtml(data[i].label)}</text>
+  // Every other day, so the dates stay readable on a phone.
+  const labels = points.map(([x], i) => i % 2 && i !== points.length - 1 ? '' : i === points.length - 2 ? '' : `
+    <text x="${x.toFixed(1)}" y="${chartHeight + 20}" font-size="13" fill="#655B5D" text-anchor="${i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}" font-family="Inter, sans-serif">${escapeHtml(data[i].label)}</text>
   `).join('');
 
   container.innerHTML = `
-    <svg viewBox="0 0 ${width} ${chartHeight + 24}" class="w-full h-auto">
+    <svg viewBox="0 0 ${width} ${chartHeight + 28}" class="w-full h-auto">
       <defs>
         <linearGradient id="analytics-area-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#63010F" stop-opacity="0.3" />
@@ -144,31 +147,12 @@ function renderAreaChart(container, data) {
   `;
 }
 
-// A ▲/▼ + percentage badge — never color alone, always paired with a sign
-// and arrow. `higherIsBetter` flips which direction reads as favorable
-// (e.g. more orders is good, more pending orders is not).
-function trendBadge(current, previous, higherIsBetter = true) {
-  if (previous === 0 && current === 0) return '';
-  if (previous === 0) {
-    return '<span class="label text-[9px] px-1.5 py-0.5 text-gold bg-gold/10 flex-shrink-0">▲ NEW</span>';
-  }
-  const pct = Math.round(((current - previous) / previous) * 100);
-  if (pct === 0) return '';
-  const isUp = pct > 0;
-  const favorable = isUp === higherIsBetter;
-  const color = favorable ? 'text-gold bg-gold/10' : 'text-bordeaux bg-bordeaux/10';
-  const arrow = isUp ? '▲' : '▼';
-  return `<span class="label text-[9px] px-1.5 py-0.5 ${color} flex-shrink-0">${arrow} ${Math.abs(pct)}%</span>`;
-}
-
-function statTileHtml(label, value, badge) {
+function statTileHtml(label, value, note) {
   return `
-    <div class="admin-surface bg-white p-4">
-      <p class="label text-[10px] text-ink/60 mb-2">${escapeHtml(label)}</p>
-      <div class="flex items-baseline justify-between gap-2">
-        <p class="font-display text-[24px] leading-none">${value}</p>
-        ${badge}
-      </div>
+    <div class="card p-5">
+      <p class="soft mb-2">${escapeHtml(label)}</p>
+      <p class="nums font-semibold tracking-tight text-[24px] leading-none mb-2">${value}</p>
+      <p class="soft text-[13px]">${escapeHtml(note)}</p>
     </div>
   `;
 }
@@ -195,171 +179,242 @@ function countByDay(rows, days) {
   return counts;
 }
 
-async function loadAnalytics() {
-  const [ordersRes, guestListRes] = await Promise.all([
-    supabaseClient.from('orders').select('amount, currency, payment_status, paystack_mode, created_at'),
-    supabaseClient.from('guest_list').select('email, created_at'),
-  ]);
+let orders = [];
+let guests = [];
+let orderFilter = 'ship';
 
-  if (ordersRes.error || guestListRes.error) {
-    analyticsStatus.textContent = `Failed to load analytics: ${(ordersRes.error || guestListRes.error).message}`;
-    return;
-  }
+const isPaid = (order) => order.payment_status === 'paid';
+const needsShipping = (order) => isPaid(order) && order.paystack_mode !== 'test' && !order.shipped_at;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const shortDate = (value) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-  const orders = (ordersRes.data || []).filter(order => order.paystack_mode !== 'test');
-  const guestList = guestListRes.data || [];
+// The overview is worked out from what the other panels have loaded.
+function renderOverview() {
+  const real = orders.filter((order) => order.paystack_mode !== 'test');
+  const paid = real.filter(isPaid);
+  const weekAgo = Date.now() - 7 * 864e5;
+  const recent = (rows) => rows.filter((row) => new Date(row.created_at) >= weekAgo);
+  const revenue = (rows) => rows.filter((order) => order.currency === 'NGN').reduce((sum, order) => sum + Number(order.amount), 0);
+  const toShip = real.filter(needsShipping);
 
-  const paidOrders = orders.filter((o) => o.payment_status === 'paid');
-  const pendingOrders = orders.filter((o) => o.payment_status === 'pending');
-  const cancelledOrders = orders.filter((o) => o.payment_status === 'cancelled');
-  const paidNairaOrders = paidOrders.filter(order => order.currency === 'NGN');
-  const revenue = paidNairaOrders.reduce((sum, o) => sum + Number(o.amount), 0);
+  analyticsStats.innerHTML = [
+    statTileHtml('Revenue', formatCurrency(revenue(paid)), `${formatCurrency(revenue(recent(paid)))} in the last 7 days`),
+    statTileHtml('Paid orders', paid.length, `${recent(paid).length} in the last 7 days`),
+    statTileHtml('To ship', toShip.length, toShip.length ? 'Paid and waiting' : 'All caught up'),
+    statTileHtml('Guest list', guests.length, `${recent(guests).length} in the last 7 days`),
+  ].join('');
+  document.getElementById('to-ship-count').textContent = toShip.length || '';
 
-  const now = new Date();
-  const weekAgo = new Date(now);
-  weekAgo.setDate(weekAgo.getDate() - 7);
-  const twoWeeksAgo = new Date(now);
-  twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
-
-  const inRange = (rows, start, end) => rows.filter((r) => {
-    const t = new Date(r.created_at);
-    return t >= start && (!end || t < end);
-  });
-
-  // "Orders" means paid orders — an order that's still pending or was
-  // cancelled never actually became a sale.
-  const ordersThisWeek = inRange(paidOrders, weekAgo);
-  const ordersLastWeek = inRange(paidOrders, twoWeeksAgo, weekAgo);
-  const revenueThisWeek = inRange(paidNairaOrders, weekAgo).reduce((s, o) => s + Number(o.amount), 0);
-  const revenueLastWeek = inRange(paidNairaOrders, twoWeeksAgo, weekAgo).reduce((s, o) => s + Number(o.amount), 0);
-  const signupsThisWeek = inRange(guestList, weekAgo);
-  const signupsLastWeek = inRange(guestList, twoWeeksAgo, weekAgo);
-  const pendingThisWeek = inRange(pendingOrders, weekAgo);
-  const pendingLastWeek = inRange(pendingOrders, twoWeeksAgo, weekAgo);
-  const cancelledThisWeek = inRange(cancelledOrders, weekAgo);
-  const cancelledLastWeek = inRange(cancelledOrders, twoWeeksAgo, weekAgo);
-
-  // Payment conversion card.
-  const conversionRate = orders.length ? Math.round((paidOrders.length / orders.length) * 100) : 0;
-  conversionValueEl.textContent = orders.length ? `${conversionRate}%` : '—';
-  conversionBarEl.style.width = `${conversionRate}%`;
-
-  // Guest list insight card.
-  if (signupsLastWeek.length === 0 && signupsThisWeek.length === 0) {
-    signupGrowthTextEl.textContent = 'No signups yet — share the link once the site unlocks.';
-  } else if (signupsLastWeek.length === 0) {
-    signupGrowthTextEl.innerHTML = `<span class="text-ink font-semibold">${signupsThisWeek.length}</span> new signups this week.`;
-  } else {
-    const pct = Math.round(((signupsThisWeek.length - signupsLastWeek.length) / signupsLastWeek.length) * 100);
-    const direction = pct >= 0 ? 'up' : 'down';
-    signupGrowthTextEl.innerHTML = `<span class="text-ink font-semibold">${signupsThisWeek.length}</span> new signups this week, ${direction} <span class="text-ink font-semibold">${Math.abs(pct)}%</span> vs. last week.`;
-  }
-
-  // KPI row, each with a real week-over-week trend badge.
-  const tiles = [
-    statTileHtml('Orders (paid)', paidOrders.length, trendBadge(ordersThisWeek.length, ordersLastWeek.length, true)),
-    statTileHtml('Revenue (NGN)', formatCurrency(revenue), trendBadge(revenueThisWeek, revenueLastWeek, true)),
-    statTileHtml('Guest list signups', guestList.length, trendBadge(signupsThisWeek.length, signupsLastWeek.length, true)),
-    statTileHtml('Pending orders', pendingOrders.length, trendBadge(pendingThisWeek.length, pendingLastWeek.length, false)),
-    statTileHtml('Cancelled orders', cancelledOrders.length, trendBadge(cancelledThisWeek.length, cancelledLastWeek.length, false)),
-  ];
-  analyticsStats.innerHTML = tiles.join('');
-
-  // Main chart: paid orders per day, last 14 days.
   const days = lastNDays(14);
-  const orderCounts = countByDay(paidOrders, days);
-  const dayLabels = days.map((d) => String(d.getDate()));
-  renderAreaChart(ordersChartEl, dayLabels.map((label, i) => ({ label, value: orderCounts[i] })));
+  const counts = countByDay(paid, days);
+  renderAreaChart(ordersChartEl, days.map((day, i) => ({ label: String(day.getDate()), value: counts[i] })));
 
-  analyticsStatus.textContent = '';
+  const names = (rows) => rows.map((product) => product.name).join(', ');
+  const saved = products.filter((product) => product.id);
+  const soldOut = saved.filter(isSoldOut);
+  const low = saved.filter((product) => product.stock > 0 && product.stock <= 3);
+  const untracked = saved.filter((product) => product.stock === null);
+  const oversold = toShip.filter((order) => order.oversold);
+  const attention = [
+    oversold.length && ['orders', `${plural(oversold.length, 'order')} oversold`, 'Restock or refund before shipping.'],
+    toShip.length && ['orders', `${plural(toShip.length, 'order')} to ship`, 'Paid and waiting to be sent.'],
+    soldOut.length && ['products', `${plural(soldOut.length, 'product')} sold out`, names(soldOut)],
+    low.length && ['products', `${plural(low.length, 'product')} running low`, names(low)],
+    untracked.length && ['products', `${plural(untracked.length, 'product')} without a stock number`, 'These never show as sold out.'],
+  ].filter(Boolean);
+  document.getElementById('attention-list').innerHTML = attention.map(([panel, title, text]) => `
+    <li><a href="#${panel}" class="block py-3 hover:text-bordeaux active:opacity-60"><span class="font-medium">${escapeHtml(title)}</span><br><span class="soft text-[13px]">${escapeHtml(text)}</span></a></li>
+  `).join('') || '<li class="soft py-3">Nothing right now.</li>';
 }
 
-const ORDER_STATUS_BADGE = {
-  paid: 'text-gold bg-gold/10',
-  cancelled: 'text-bordeaux bg-bordeaux/10',
-  failed: 'text-bordeaux bg-bordeaux/10',
+const ORDER_FILTERS = {
+  ship: ['To ship', needsShipping],
+  shipped: ['Shipped', (order) => Boolean(order.shipped_at)],
+  unfinished: ['Not paid', (order) => !isPaid(order)],
+  all: ['All', () => true],
 };
 
-function orderRowHtml(order) {
-  const date = new Date(order.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  const canEditManually = order.payment_status === 'pending' && !order.paystack_mode;
-  const action = canEditManually
-    ? `
-      <div class="flex gap-2 flex-shrink-0">
-        <button type="button" data-action="sent" class="label text-[10px] bg-bordeaux text-ivory px-4 py-2 hover:bg-bordeaux-dark transition-colors">Sent</button>
-        <button type="button" data-action="cancel" class="label text-[10px] border border-blush px-4 py-2 hover:border-bordeaux hover:text-bordeaux transition-colors">Cancel</button>
-      </div>
-    `
-    : `<span class="label text-[10px] px-3 py-2 flex-shrink-0 ${ORDER_STATUS_BADGE[order.payment_status] || 'text-ink/60 bg-blush/20'}">${order.payment_status.toUpperCase()}</span>`;
+function orderBadge(order) {
+  if (order.shipped_at) return ['Shipped', 'badge-good'];
+  if (isPaid(order)) return order.paystack_mode === 'test' ? ['Test, paid', ''] : ['To ship', 'badge-due'];
+  return { pending: ['Payment not finished', ''], cancelled: ['Cancelled', ''], failed: ['Payment failed', 'badge-bad'] }[order.payment_status];
+}
 
+function addressLines(order) {
+  const a = order.shipping_address || {};
+  return [order.customer_name, a.address, [a.city, a.postcode].filter(Boolean).join(' '), a.country].filter(Boolean);
+}
+
+function orderMoney(order, amount) {
+  return order.currency === 'NGN' ? formatCurrency(amount) : `${escapeHtml(order.currency)} ${Number(amount).toLocaleString('en-US')}`;
+}
+
+function orderRowHtml(order) {
+  const [status, tone] = orderBadge(order);
+  const items = Array.isArray(order.items) ? order.items : [];
+  const pieces = items.reduce((sum, item) => sum + Number(item.qty || 0), 0);
+  // Orders from before Worker-owned checkout are settled by hand.
+  const legacy = order.payment_status === 'pending' && !order.paystack_mode;
+  const canShip = isPaid(order) && 'shipped_at' in order;
   return `
-    <div class="admin-surface bg-white p-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6" data-order-id="${order.id}">
-      <div class="flex-1 min-w-0">
-        <p class="text-[13px] truncate">${escapeHtml(order.customer_name)} — <span class="text-ink/60">${escapeHtml(order.customer_email)}</span></p>
-        <p class="text-[11px] text-ink/50 mt-1">${escapeHtml(order.reference)} · ${date}${order.paystack_mode === 'test' ? ' · Test payment' : ''}</p>
-        ${order.oversold ? `<p class="text-[12px] text-bordeaux mt-1">Oversold: ${order.oversold.map(({ name, qty }) => `${escapeHtml(name)} (${qty} short)`).join(', ')}</p>` : ''}
+    <details class="row" data-order-id="${order.id}">
+      <summary class="flex items-center gap-4 px-5 py-4">
+        <span class="flex-1 min-w-0">
+          <span class="block font-medium truncate">${escapeHtml(order.customer_name)}</span>
+          <span class="block soft text-[13px]">${shortDate(order.created_at)}, ${plural(pieces, 'piece')}</span>
+        </span>
+        <span class="flex flex-col sm:flex-row items-end sm:items-center gap-1 sm:gap-5">
+          <span class="nums font-medium">${orderMoney(order, order.amount)}</span>
+          <span class="badge ${tone}">${status}</span>
+        </span>
+        <svg class="chevron h-4 w-4 soft flex-none" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+      </summary>
+      <div class="px-5 pt-2 pb-6 grid md:grid-cols-[3fr_2fr] gap-8">
+        <div>
+          ${order.oversold ? `<p class="badge badge-bad !whitespace-normal !rounded mb-3">Oversold: ${order.oversold.map(({ name, qty }) => `${escapeHtml(name)} (${qty} short)`).join(', ')}. Restock or refund in Bachs.</p>` : ''}
+          <h2 class="text-[16px] mb-2">What to send</h2>
+          <ul class="list">${items.map((item) => `
+            <li class="flex justify-between gap-4 py-2"><span>${escapeHtml(item.name || item.id)}<span class="block soft text-[13px]">${item.size ? `Size ${escapeHtml(item.size)}, ` : ''}quantity ${Number(item.qty)}</span></span><span class="nums">${orderMoney(order, Number(item.price) * Number(item.qty))}</span></li>`).join('')}
+          </ul>
+        </div>
+        <div>
+          <h2 class="text-[16px] mb-2">Where to send it</h2>
+          <address class="not-italic mb-2" data-role="address">${addressLines(order).map(escapeHtml).join('<br>')}</address>
+          <p class="mb-3"><a class="link-btn" href="mailto:${encodeURIComponent(order.customer_email)}">${escapeHtml(order.customer_email)}</a></p>
+          <p class="soft text-[12px] break-all mb-4">${escapeHtml(order.reference)}${order.shipped_at ? `<br>Shipped ${shortDate(order.shipped_at)}` : ''}</p>
+          <div class="flex flex-wrap gap-2">
+            ${canShip ? `<button type="button" data-action="${order.shipped_at ? 'unship' : 'ship'}" class="btn ${order.shipped_at ? '' : 'btn-primary'}">${order.shipped_at ? 'Mark as not shipped' : 'Mark as shipped'}</button>` : ''}
+            ${legacy ? '<button type="button" data-action="paid" class="btn btn-primary">Mark as paid</button><button type="button" data-action="cancel" class="btn">Cancel order</button>' : ''}
+            <button type="button" data-action="copy" class="btn">Copy address</button>
+          </div>
+        </div>
       </div>
-      <p class="text-[14px] font-medium flex-shrink-0">${order.currency === 'NGN' ? formatCurrency(order.amount) : escapeHtml(order.currency) + ' ' + Number(order.amount).toLocaleString('en-US')}</p>
-      ${action}
-    </div>
+    </details>
   `;
+}
+
+function renderOrders() {
+  const term = document.getElementById('order-search').value.trim().toLowerCase();
+  document.getElementById('order-filters').innerHTML = Object.entries(ORDER_FILTERS).map(([key, [label, test]]) => `
+    <button type="button" data-filter="${key}" aria-pressed="${key === orderFilter}">${label} <span class="nums">${orders.filter(test).length}</span></button>`).join('');
+  const shown = orders.filter(ORDER_FILTERS[orderFilter][1])
+    .filter((order) => !term || [order.customer_name, order.customer_email, order.reference].join(' ').toLowerCase().includes(term));
+  ordersListEl.innerHTML = shown.map(orderRowHtml).join('');
+  ordersListStatusEl.textContent = shown.length ? '' : term ? 'No orders match that search.' : { ship: 'Nothing to ship right now.', all: 'No orders yet.' }[orderFilter] || 'None yet.';
 }
 
 async function loadOrdersList() {
-  const { data, error } = await supabaseClient.from('orders').select('*').order('created_at', { ascending: false }).limit(50);
+  const { data, error } = await supabaseClient.from('orders').select('*').order('created_at', { ascending: false }).limit(1000);
+  analyticsStatus.textContent = error ? `Could not load orders: ${error.message}` : '';
   if (error) {
-    ordersListStatusEl.textContent = `Failed to load orders: ${error.message}`;
+    ordersListStatusEl.textContent = analyticsStatus.textContent;
     return;
   }
-  const orders = data || [];
-  ordersListEl.innerHTML = orders.map(orderRowHtml).join('');
-  ordersListStatusEl.textContent = orders.length ? '' : 'No orders yet.';
+  orders = data || [];
+  renderOrders();
+  renderOverview();
 }
 
+document.getElementById('order-search').addEventListener('input', renderOrders);
+document.getElementById('order-filters').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-filter]');
+  if (!button) return;
+  orderFilter = button.dataset.filter;
+  renderOrders();
+});
+document.getElementById('orders-refresh').addEventListener('click', loadOrdersList);
+
+const ordersToast = document.getElementById('orders-toast');
 ordersListEl.addEventListener('click', async (e) => {
   const action = e.target.getAttribute('data-action');
-  if (action !== 'sent' && action !== 'cancel') return;
+  if (!action) return;
   const card = e.target.closest('[data-order-id]');
-  const id = card.getAttribute('data-order-id');
-  const nextStatus = action === 'sent' ? 'paid' : 'cancelled';
-  const { error } = await supabaseClient.from('orders').update({ payment_status: nextStatus }).eq('id', id).is('paystack_mode', null);
-  ordersListStatusEl.textContent = error ? `Failed to update: ${error.message}` : 'Updated.';
-  if (!error) {
-    await loadOrdersList();
-    await loadAnalytics();
+  const id = Number(card.getAttribute('data-order-id'));
+
+  if (action === 'copy') {
+    const order = orders.find((entry) => entry.id === id);
+    const copied = await navigator.clipboard.writeText(addressLines(order).join('\n')).then(() => true, () => false);
+    ordersToast.textContent = copied ? 'Address copied.' : 'Could not copy. Select the address instead.';
+    return;
   }
+
+  e.target.disabled = true;
+  const { error } = action === 'ship' || action === 'unship'
+    ? await supabaseClient.rpc('set_order_shipped', { order_id: id, shipped: action === 'ship' })
+    : await supabaseClient.from('orders').update({ payment_status: action === 'paid' ? 'paid' : 'cancelled' }).eq('id', id).is('paystack_mode', null);
+  e.target.disabled = false;
+  ordersToast.textContent = error ? `Update failed: ${error.message}` : { ship: 'Marked as shipped.', unship: 'Moved back to To ship.' }[action] || 'Order updated.';
+  if (!error) await loadOrdersList();
 });
 
-function newsletterRowHtml(entry, isNew) {
-  const date = new Date(entry.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  return `
-    <div class="admin-surface bg-white p-4 flex items-center justify-between gap-4">
-      <p class="text-[13px] truncate">${escapeHtml(entry.email)}</p>
-      <div class="flex items-center gap-3 flex-shrink-0">
-        ${isNew ? '<span class="label text-[9px] px-1.5 py-0.5 text-gold bg-gold/10">NEW THIS WEEK</span>' : ''}
-        <p class="text-[11px] text-ink/50">${date}</p>
-      </div>
-    </div>
-  `;
+// Spreadsheets run cells that start with these characters, and customers type
+// their own names and addresses, so such cells are marked as text.
+function downloadCsv(name, rows) {
+  const cell = (value) => `"${String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+  link.download = `tawel-${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
+document.getElementById('orders-export').addEventListener('click', () => downloadCsv('orders', [
+  ['Date', 'Reference', 'Status', 'Name', 'Email', 'Address', 'Items', 'Currency', 'Amount', 'Shipped'],
+  ...orders.map((order) => [order.created_at, order.reference, orderBadge(order)[0], order.customer_name, order.customer_email, addressLines(order).slice(1).join(', '),
+    (order.items || []).map((item) => `${item.qty} x ${item.name || item.id}${item.size ? ` (${item.size})` : ''}`).join('; '), order.currency, order.amount, order.shipped_at]),
+]));
+document.getElementById('guests-export').addEventListener('click', () => downloadCsv('guest-list', [['Email', 'Joined'], ...guests.map((guest) => [guest.email, guest.created_at])]));
 
 async function loadNewsletterSignups() {
   const { data, error } = await supabaseClient.from('guest_list').select('email, created_at').order('created_at', { ascending: false });
   if (error) {
-    newsletterListStatusEl.textContent = `Failed to load signups: ${error.message}`;
+    newsletterListStatusEl.textContent = `Could not load the guest list: ${error.message}`;
     return;
   }
-  const entries = data || [];
-  const weekAgo = new Date();
-  weekAgo.setDate(weekAgo.getDate() - 7);
-  newsletterListEl.innerHTML = entries.map((entry) => newsletterRowHtml(entry, new Date(entry.created_at) >= weekAgo)).join('');
-  newsletterListStatusEl.textContent = entries.length ? '' : 'No signups yet.';
+  guests = data || [];
+  newsletterListEl.innerHTML = guests.map((guest) => `
+    <div class="flex items-center justify-between gap-4 px-5 py-3"><span class="truncate">${escapeHtml(guest.email)}</span><span class="soft text-[13px] flex-none">${shortDate(guest.created_at)}</span></div>`).join('');
+  newsletterListStatusEl.textContent = guests.length ? '' : 'Nobody has joined yet.';
+  renderOverview();
 }
+
+// One panel at a time, named in the address so Back and bookmarks work.
+function openPanel() {
+  const key = location.hash.slice(1);
+  const panels = [...document.querySelectorAll('[data-panel]')];
+  const current = panels.find((panel) => panel.dataset.panel === key) || panels[0];
+  panels.forEach((panel) => { panel.hidden = panel !== current; });
+  document.querySelectorAll('[data-nav]').forEach((link) => {
+    if (link.dataset.nav === current.dataset.panel) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  toggleMenu(false);
+  window.scrollTo(0, 0);
+  if (current.dataset.panel === 'overview') renderOverview();
+  if (current.dataset.panel === 'logins') loadLogins().catch((error) => sayLogins(error.message, true));
+  if (current.dataset.panel === 'password') showPasswordAccount();
+}
+
+function toggleMenu(open) {
+  document.getElementById('side').classList.toggle('is-open', open);
+  document.getElementById('menu-toggle').setAttribute('aria-expanded', String(open));
+}
+document.getElementById('menu-toggle').addEventListener('click', () => toggleMenu(!document.getElementById('side').classList.contains('is-open')));
+window.addEventListener('resize', () => { if (ordersChartEl.clientWidth) renderOverview(); });
+window.addEventListener('hashchange', () => { if (!adminView.classList.contains('hidden')) openPanel(); });
+
+// Messages clear themselves; problems stay long enough to read.
+document.querySelectorAll('.toast').forEach((toast) => {
+  let timer;
+  new MutationObserver(() => {
+    clearTimeout(timer);
+    if (toast.textContent) timer = setTimeout(() => { toast.textContent = ''; }, /fail|not saved|could not/i.test(toast.textContent) ? 9000 : 3500);
+  }).observe(toast, { childList: true });
+});
 
 function showAdmin() {
   loginView.classList.add('hidden');
   adminView.classList.remove('hidden');
-  logoutBtn.classList.remove('hidden');
+  openPanel();
 }
 
 // Stock is nullable/untracked by default (empty field = always available,
@@ -372,51 +427,45 @@ function isSoldOut(product) {
 
 function productCardHtml(product) {
   const isNew = !product.id;
+  const [stock, tone] = isSoldOut(product) ? ['Sold out', 'badge-bad']
+    : product.stock === null || product.stock === undefined ? ['Stock not tracked', '']
+      : [`${product.stock} in stock`, product.stock <= 3 ? 'badge-due' : 'badge-good'];
+  const image = product.image || 'https://placehold.co/240x300?text=No+image';
   return `
-    <div class="admin-surface bg-white p-5 flex flex-col md:flex-row gap-5" data-product-id="${product.id || ''}" data-is-new="${isNew}">
-      <div class="w-full md:w-32 flex-shrink-0">
-        <div class="relative mb-2">
-          <img src="${product.image || 'https://placehold.co/240x300?text=No+image'}" alt="" class="w-full aspect-[4/5] object-cover bg-blush/20" data-role="image-preview" />
-          ${isSoldOut(product) ? '<span class="label text-[9px] text-ivory bg-ink/80 px-2 py-1 absolute top-2 left-2">Sold out</span>' : ''}
+    <details class="row" data-product-id="${product.id || ''}" data-is-new="${isNew}" ${isNew ? 'open' : ''}>
+      <summary class="flex items-center gap-4 px-5 py-3">
+        <img src="${escapeHtml(image)}" alt="" class="w-12 h-[60px] object-cover rounded bg-ivory flex-none" />
+        <span class="flex-1 min-w-0">
+          <span class="block font-medium">${escapeHtml(product.name) || 'New product'}</span>
+          <span class="block soft text-[13px]">${escapeHtml([product.category, (product.sizes || []).join(' ')].filter(Boolean).join(', '))}</span>
+        </span>
+        <span class="flex flex-col sm:flex-row items-end sm:items-center gap-1 sm:gap-5">
+          <span class="nums font-medium">${isNew ? '' : formatCurrency(product.price)}</span>
+          ${isNew ? '' : `<span class="badge ${tone}">${stock}</span>`}
+        </span>
+        <svg class="chevron h-4 w-4 soft flex-none" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+      </summary>
+      <div class="px-5 pt-3 pb-6 flex flex-col md:flex-row gap-6">
+        <div class="w-36 flex-none">
+          <img src="${escapeHtml(image)}" alt="" class="w-full aspect-[4/5] object-cover rounded bg-ivory mb-2" data-role="image-preview" />
+          <label class="link-btn">Change photo<input type="file" accept="image/*" class="sr-only" data-field="image-upload" /></label>
+          <p class="soft text-[13px] mt-1" data-role="upload-status"></p>
         </div>
-        <label class="label text-[10px] text-bordeaux underline-grow cursor-pointer">
-          Change photo
-          <input type="file" accept="image/*" class="hidden" data-field="image-upload" />
-        </label>
-        <p class="text-[11px] text-ink/50 mt-1" data-role="upload-status"></p>
+        <div class="flex-1 grid sm:grid-cols-2 gap-4">
+          <label class="block sm:col-span-2"><span class="field-label">Name</span><input type="text" value="${escapeAttr(product.name)}" data-field="name" class="field" /></label>
+          <label class="block"><span class="field-label">Price (₦)</span><input type="number" step="0.01" min="0" value="${product.price ?? ''}" data-field="price" class="field" /></label>
+          <label class="block"><span class="field-label">Stock</span><input type="number" step="1" min="0" value="${product.stock ?? ''}" placeholder="Empty: never sells out" data-field="stock" class="field" /></label>
+          <label class="block"><span class="field-label">Category</span><input type="text" value="${escapeAttr(product.category)}" data-field="category" class="field" /></label>
+          <label class="block"><span class="field-label">Sizes, separated by commas</span><input type="text" value="${escapeAttr((product.sizes || []).join(', '))}" data-field="sizes" class="field" /></label>
+          <label class="block sm:col-span-2"><span class="field-label">Description</span><textarea rows="3" data-field="description" class="field">${escapeHtml(product.description || '')}</textarea></label>
+          <p class="text-bordeaux sm:col-span-2 empty:hidden" data-role="save-problem" role="alert"></p>
+          <div class="flex gap-2 sm:col-span-2">
+            <button type="button" data-action="save" class="btn btn-primary">Save product</button>
+            <button type="button" data-action="delete" class="btn">${isNew ? 'Discard' : 'Delete'}</button>
+          </div>
+        </div>
       </div>
-      <div class="flex-1 grid sm:grid-cols-2 gap-3">
-        <label class="block text-[12px]">
-          <span class="label text-[10px] text-ink/60 block mb-1">Name</span>
-          <input type="text" value="${escapeHtml(product.name)}" data-field="name" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white" />
-        </label>
-        <label class="block text-[12px]">
-          <span class="label text-[10px] text-ink/60 block mb-1">Category</span>
-          <input type="text" value="${escapeHtml(product.category)}" data-field="category" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white" />
-        </label>
-        <label class="block text-[12px]">
-          <span class="label text-[10px] text-ink/60 block mb-1">Price (₦)</span>
-          <input type="number" step="0.01" value="${product.price ?? ''}" data-field="price" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white" />
-        </label>
-        <label class="block text-[12px]">
-          <span class="label text-[10px] text-ink/60 block mb-1">Stock</span>
-          <input type="number" step="1" min="0" value="${product.stock ?? ''}" placeholder="Untracked (always in stock)" data-field="stock" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white" />
-        </label>
-        <label class="block text-[12px]">
-          <span class="label text-[10px] text-ink/60 block mb-1">Sizes (comma-separated)</span>
-          <input type="text" value="${escapeHtml((product.sizes || []).join(', '))}" data-field="sizes" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white" />
-        </label>
-        <label class="block text-[12px] sm:col-span-2">
-          <span class="label text-[10px] text-ink/60 block mb-1">Description</span>
-          <textarea rows="2" data-field="description" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white">${escapeHtml(product.description || '')}</textarea>
-        </label>
-        <p class="text-[13px] text-bordeaux sm:col-span-2" data-role="save-problem" role="alert"></p>
-      </div>
-      <div class="flex md:flex-col gap-2 justify-end">
-        <button type="button" data-action="save" class="label text-[10px] bg-bordeaux text-ivory px-4 py-2 hover:bg-bordeaux-dark transition-colors">Save</button>
-        <button type="button" data-action="delete" class="label text-[10px] border border-blush px-4 py-2 hover:border-bordeaux hover:text-bordeaux transition-colors">Delete</button>
-      </div>
-    </div>
+    </details>
   `;
 }
 
@@ -467,16 +516,17 @@ async function loadProductsPanel() {
   }
   products = data || [];
   renderProducts();
+  renderOverview();
 }
 
 function siteImageCardHtml(row) {
   return `
-    <div class="admin-surface bg-white p-4" data-image-key="${row.key}">
+    <div class="card p-4" data-image-key="${row.key}">
       <img src="${row.value || 'https://placehold.co/400x300?text=No+image'}" alt="" class="w-full aspect-[4/3] object-cover bg-blush/20 mb-3" data-role="image-preview" />
-      <p class="label text-[10px] text-ink/60 mb-2">${humanizeKey(row.key)}</p>
-      <label class="label text-[10px] text-bordeaux underline-grow cursor-pointer">
+      <p class="font-medium mb-2">${humanizeKey(row.key)}</p>
+      <label class="link-btn">
         Change photo
-        <input type="file" accept="image/*" class="hidden" data-role="image-upload" />
+        <input type="file" accept="image/*" class="sr-only" data-role="image-upload" />
       </label>
       <p class="text-[11px] text-ink/50 mt-1" data-role="upload-status"></p>
     </div>
@@ -491,17 +541,17 @@ function debutCardHtml(imageRow, subtitleRow, index) {
   const subtitleKey = subtitleRow ? subtitleRow.key : `debut.subtitle_${index}`;
   const subtitleValue = subtitleRow ? subtitleRow.value : '';
   return `
-    <div class="admin-surface bg-white p-4" data-image-key="${imageRow.key}">
+    <div class="card p-4" data-image-key="${imageRow.key}">
       <img src="${imageRow.value || 'https://placehold.co/400x300?text=No+image'}" alt="" class="w-full aspect-[4/3] object-cover bg-blush/20 mb-3" data-role="image-preview" />
-      <p class="label text-[10px] text-ink/60 mb-2">${humanizeKey(imageRow.key)}</p>
-      <label class="label text-[10px] text-bordeaux underline-grow cursor-pointer">
+      <p class="font-medium mb-2">${humanizeKey(imageRow.key)}</p>
+      <label class="link-btn">
         Change photo
-        <input type="file" accept="image/*" class="hidden" data-role="image-upload" />
+        <input type="file" accept="image/*" class="sr-only" data-role="image-upload" />
       </label>
       <p class="text-[11px] text-ink/50 mt-1" data-role="upload-status"></p>
       <label class="block mt-3">
-        <span class="label text-[10px] text-ink/60 block mb-1">Subtitle</span>
-        <input type="text" value="${escapeHtml(subtitleValue)}" data-subtitle-key="${subtitleKey}" placeholder="Shown below this photo in the slider" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[12px] bg-white" />
+        <span class="field-label">Subtitle</span>
+        <input type="text" value="${escapeAttr(subtitleValue)}" data-subtitle-key="${subtitleKey}" placeholder="Shown below this photo in the slider" class="field" />
       </label>
     </div>
   `;
@@ -542,20 +592,19 @@ async function loadContentPanel() {
     .join('');
   siteImagesList.innerHTML = imageRows.map(siteImageCardHtml).join('');
 
-  contentForm.innerHTML = textRows
-    .map((row) => {
-      const long = row.value.length > 80;
-      const field = long
-        ? `<textarea rows="4" data-key="${row.key}" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white">${escapeHtml(row.value)}</textarea>`
-        : `<input type="text" value="${escapeHtml(row.value)}" data-key="${row.key}" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[13px] bg-white" />`;
-      return `
-        <label class="block">
-          <span class="label text-[10px] text-ink/60 block mb-2">${humanizeKey(row.key)}</span>
-          ${field}
-        </label>
-      `;
-    })
-    .join('');
+  const pages = { home: 'Homepage', about: 'The House', vault: 'The Vault', contact: 'Client care', lock: 'Locked page' };
+  const groups = Object.groupBy(textRows, (row) => row.key.split('.')[0]);
+  const order = [...Object.keys(pages).filter((key) => groups[key]), ...Object.keys(groups).filter((key) => !pages[key])];
+  contentForm.innerHTML = order.map((group) => `
+    <fieldset class="card p-6">
+      <h2 class="text-[18px] mb-4">${escapeHtml(pages[group] || group)}</h2>
+      <div class="space-y-4">${groups[group].map((row) => {
+        const name = row.key.split('.')[1].replace(/_/g, ' ');
+        return `<label class="block"><span class="field-label">${escapeHtml(name[0].toUpperCase() + name.slice(1))}</span>${row.value.length > 80
+          ? `<textarea rows="4" data-key="${row.key}" class="field">${escapeHtml(row.value)}</textarea>`
+          : `<input type="text" value="${escapeAttr(row.value)}" data-key="${row.key}" class="field" />`}</label>`;
+      }).join('')}</div>
+    </fieldset>`).join('');
 }
 
 async function handleSiteImageUpload(e) {
@@ -684,20 +733,20 @@ addProductBtn.addEventListener('click', () => {
 function vaultCardHtml(photo) {
   const isNew = !photo.id;
   return `
-    <div class="admin-surface bg-white p-4" data-vault-id="${photo.id || ''}" data-is-new="${isNew}">
+    <div class="card p-4" data-vault-id="${photo.id || ''}" data-is-new="${isNew}">
       <img src="${photo.image || 'https://placehold.co/400x300?text=Upload+photo'}" alt="" class="w-full aspect-[4/3] object-cover bg-blush/20 mb-3" data-role="image-preview" />
-      <label class="label text-[10px] text-bordeaux underline-grow cursor-pointer">
+      <label class="link-btn">
         ${photo.image ? 'Change photo' : 'Upload photo'}
-        <input type="file" accept="image/*" class="hidden" data-role="image-upload" />
+        <input type="file" accept="image/*" class="sr-only" data-role="image-upload" />
       </label>
       <p class="text-[11px] text-ink/50 mt-1" data-role="upload-status"></p>
       <label class="block mt-3">
-        <span class="label text-[10px] text-ink/60 block mb-1">Name</span>
-        <input type="text" value="${escapeHtml(photo.name || '')}" data-field="name" placeholder="e.g. Golf Day, 2024" class="w-full border border-blush focus:border-bordeaux outline-none px-3 py-2 text-[12px] bg-white" />
+        <span class="field-label">Name</span>
+        <input type="text" value="${escapeAttr(photo.name || '')}" data-field="name" placeholder="e.g. Golf Day, 2024" class="field" />
       </label>
       <div class="flex gap-2 mt-3">
-        <button type="button" data-action="save" class="label text-[10px] bg-bordeaux text-ivory px-4 py-2 hover:bg-bordeaux-dark transition-colors">Save</button>
-        <button type="button" data-action="delete" class="label text-[10px] border border-blush px-4 py-2 hover:border-bordeaux hover:text-bordeaux transition-colors">Delete</button>
+        <button type="button" data-action="save" class="btn btn-primary">Save</button>
+        <button type="button" data-action="delete" class="btn">Delete</button>
       </div>
     </div>
   `;
@@ -793,14 +842,14 @@ addVaultPhotoBtn.addEventListener('click', () => {
 // the single-slot site image tiles above.
 function lockPhotoCardHtml(photo) {
   return `
-    <div class="admin-surface bg-white p-4" data-lock-photo-id="${photo.id || ''}">
+    <div class="card p-4" data-lock-photo-id="${photo.id || ''}">
       <img src="${photo.image || 'https://placehold.co/400x300?text=Upload+photo'}" alt="" class="w-full aspect-[4/3] object-cover bg-blush/20 mb-3" data-role="image-preview" />
-      <label class="label text-[10px] text-bordeaux underline-grow cursor-pointer">
+      <label class="link-btn">
         ${photo.image ? 'Change photo' : 'Upload photo'}
-        <input type="file" accept="image/*" class="hidden" data-role="image-upload" />
+        <input type="file" accept="image/*" class="sr-only" data-role="image-upload" />
       </label>
       <p class="text-[11px] text-ink/50 mt-1" data-role="upload-status"></p>
-      <button type="button" data-action="delete" class="label text-[10px] text-ink/50 hover:text-bordeaux transition-colors mt-3">Delete</button>
+      <button type="button" data-action="delete" class="link-btn mt-3">Delete</button>
     </div>
   `;
 }
@@ -878,8 +927,8 @@ async function loadLockPhotosAlternateToggle() {
   const { data, error } = await supabaseClient.from('site_content').select('value').eq('key', 'lock.photos_alternate').maybeSingle();
   const alternate = !error && data?.value === 'true';
   lockPhotosAlternateText.textContent = alternate
-    ? 'On — rotates through every photo below, 30 minutes apart.'
-    : 'Off — always shows the first photo below.';
+    ? 'On. Changes to the next photo every 30 minutes.'
+    : 'Off. Always shows the first photo.';
   lockPhotosAlternateBtn.textContent = alternate ? 'Turn off' : 'Turn on';
   lockPhotosAlternateBtn.dataset.alternate = String(alternate);
 }
@@ -901,22 +950,25 @@ contentForm.addEventListener('submit', async (e) => {
     value: el.value,
   }));
   const { error } = await supabaseClient.from('site_content').upsert(rows);
-  contentStatus.textContent = error ? `Save failed: ${error.message}` : 'Site copy saved.';
+  contentStatus.textContent = error ? `Save failed: ${error.message}` : 'Text saved.';
 });
 
 async function loadLockStatus() {
   const { data, error } = await supabaseClient.from('site_content').select('value').eq('key', 'site.locked').maybeSingle();
   const locked = !error && data?.value === 'true';
   lockStatusText.textContent = locked
-    ? 'The site is locked — visitors only see a landing page.'
-    : 'The site is live and visible to everyone.';
+    ? 'Visitors only see the guest list page.'
+    : 'Everyone can see and buy from the shop.';
+  const badge = document.getElementById('lock-badge');
+  badge.textContent = locked ? 'Site locked' : 'Site open';
+  badge.className = `badge ${locked ? 'badge-due' : 'badge-good'}`;
   lockToggleBtn.textContent = locked ? 'Unlock site' : 'Lock site';
   lockToggleBtn.dataset.locked = String(locked);
 }
 
 lockToggleBtn.addEventListener('click', async () => {
   const next = lockToggleBtn.dataset.locked !== 'true';
-  if (next && !confirm('Lock the site? Visitors will only see a landing page until you unlock it.')) return;
+  if (!confirm(next ? 'Lock the site? Visitors will only see the guest list page until you unlock it.' : 'Open the site? Everyone will be able to see the shop and buy.')) return;
   const { error } = await supabaseClient.from('site_content').upsert({ key: 'site.locked', value: String(next) });
   if (error) {
     lockStatusText.textContent = `Failed to update: ${error.message}`;
@@ -924,6 +976,8 @@ lockToggleBtn.addEventListener('click', async () => {
   }
   await loadLockStatus();
 });
+
+const loadEverything = () => Promise.all([loadProductsPanel(), loadContentPanel(), loadLockStatus(), loadOrdersList(), loadNewsletterSignups(), loadVaultImages(), loadLockPhotosPanel(), loadLockPhotosAlternateToggle()]);
 
 loginForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -937,7 +991,7 @@ loginForm.addEventListener('submit', async (e) => {
     return;
   }
   showAdmin();
-  await Promise.all([loadProductsPanel(), loadContentPanel(), loadLockStatus(), loadAnalytics(), loadOrdersList(), loadNewsletterSignups(), loadVaultImages(), loadLockPhotosPanel(), loadLockPhotosAlternateToggle()]);
+  await loadEverything();
 });
 
 // Creating a login needs the secret key, so api/admin/logins.js does it after
@@ -965,10 +1019,10 @@ async function loginsRequest(options = {}) {
 async function loadLogins() {
   const { logins } = await loginsRequest();
   loginsList.innerHTML = logins.map(({ id, email, last_sign_in_at, you }) => `
-    <div class="border border-blush p-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <p class="text-[13px] truncate">${escapeHtml(email)}${you ? ' (you)' : ''}</p>
-      <p class="text-[11px] text-ink/50 flex-shrink-0">${last_sign_in_at ? 'Last in ' + new Date(last_sign_in_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Never signed in'}</p>
-      ${you ? '' : `<button type="button" data-reset-login="${escapeHtml(id)}" data-email="${escapeHtml(email)}" class="w-full text-left text-[12px] text-bordeaux underline underline-offset-4 hover:text-bordeaux-dark active:opacity-60 transition-colors">Set a new password</button>`}
+    <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+      <p class="basis-full sm:basis-0 sm:flex-1 min-w-0 break-words font-medium">${escapeHtml(email)}${you ? ' (you)' : ''}</p>
+      <p class="soft text-[13px]">${last_sign_in_at ? 'Last in ' + new Date(last_sign_in_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Never signed in'}</p>
+      ${you ? '' : `<button type="button" data-reset-login="${escapeHtml(id)}" data-email="${escapeHtml(email)}" class="link-btn">Set a new password</button>`}
     </div>`).join('');
 }
 
@@ -979,6 +1033,7 @@ function pickLogin(id, email) {
   const field = document.getElementById('new-login-email');
   field.value = email;
   field.readOnly = Boolean(id);
+  document.getElementById('login-form-title').textContent = id ? 'Set a new password' : 'Create a login';
   document.getElementById('login-submit').textContent = id ? 'Set new password' : 'Create login';
   document.getElementById('login-cancel').classList.toggle('hidden', !id);
 }
@@ -993,10 +1048,6 @@ document.getElementById('login-cancel').addEventListener('click', () => {
   loginCreateForm.reset();
   pickLogin(null, '');
   sayLogins('');
-});
-
-loginCreateForm.closest('details').addEventListener('toggle', (e) => {
-  if (e.target.open) loadLogins().catch((error) => sayLogins(error.message, true));
 });
 
 loginCreateForm.addEventListener('submit', async (e) => {
@@ -1030,12 +1081,12 @@ loginCreateForm.addEventListener('submit', async (e) => {
 const passwordForm = document.getElementById('password-form');
 const passwordStatus = document.getElementById('password-status');
 
-passwordForm.closest('details').addEventListener('toggle', async () => {
+async function showPasswordAccount() {
   const { data } = await supabaseClient.auth.getSession();
   const email = data.session?.user.email || '';
   document.getElementById('password-account').textContent = email || 'your login';
   document.getElementById('password-username').value = email;
-});
+}
 
 passwordForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1148,7 +1199,7 @@ logoutBtn.addEventListener('click', async () => {
   }
   if (data.session) {
     showAdmin();
-    await Promise.all([loadProductsPanel(), loadContentPanel(), loadLockStatus(), loadAnalytics(), loadOrdersList(), loadNewsletterSignups(), loadVaultImages(), loadLockPhotosPanel(), loadLockPhotosAlternateToggle()]);
+    await loadEverything();
   } else {
     showLogin();
   }

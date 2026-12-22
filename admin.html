@@ -5,306 +5,275 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow" />
 <title>Admin — Tawel Style</title>
+<link rel="icon" type="image/png" href="assets/img/cursor/star-64.png" />
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="assets/tailwind-config.js"></script>
 <link rel="stylesheet" href="assets/style.css" />
 </head>
-<body class="bg-ivory text-ink font-body">
+<body>
 
-<header class="bg-bordeaux text-ivory">
-  <div class="max-w-5xl mx-auto px-6 md:px-10 py-7 flex items-center justify-between">
-    <div class="flex items-center gap-4">
-      <img src="brand_assets/gold-star.png" alt="" class="h-8 w-auto flex-shrink-0" />
-      <div>
-        <p class="label text-[10px] text-blush mb-1">Tawel Style</p>
-        <h1 class="font-display text-[22px] leading-none">Site Admin</h1>
-      </div>
-    </div>
-    <button id="logout-btn" class="hidden label text-[11px] border border-ivory/30 text-ivory px-4 py-2 hover:bg-ivory/10 transition-colors flex-shrink-0">Log out</button>
-  </div>
-</header>
-
-<main class="grain min-h-screen px-6 md:px-10 py-12">
-  <div class="max-w-5xl mx-auto">
-
-    <!-- Login -->
-    <section id="login-view" class="max-w-sm mx-auto md:mt-10">
-      <div class="admin-surface bg-white p-8 md:p-10">
-        <p class="label text-[10px] text-bordeaux mb-2">Owner access</p>
-        <h2 class="font-display text-[22px] leading-tight mb-6">Log in</h2>
-        <form id="login-form" class="space-y-5">
+<!-- Login -->
+<main id="login-view" class="gate hidden">
+  <div class="gate-photo"><img src="assets/img/house/about-w1200.webp" alt="" /><img class="wordmark" src="brand_assets/wordmark-bordeaux-640.webp" alt="Tawel Style" /></div>
+  <div class="gate-form">
+    <img class="wordmark" src="brand_assets/wordmark-bordeaux-640.webp" alt="Tawel Style" />
+    <h1 class="text-[32px] leading-tight mb-2">Log in</h1>
+    <p class="soft mb-8">Manage orders, products and the site.</p>
+    <form id="login-form" class="space-y-5">
           <div>
-            <label class="label text-[10px] text-ink/60 block mb-2" for="login-email">Email</label>
-            <input required id="login-email" type="email" autocomplete="username" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
+            <label class="field-label" for="login-email">Email</label>
+            <input required id="login-email" type="email" autocomplete="username" class="field" />
           </div>
           <div>
-            <label class="label text-[10px] text-ink/60 block mb-2" for="login-password">Password</label>
-            <input required id="login-password" type="password" autocomplete="current-password" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
+            <label class="field-label" for="login-password">Password</label>
+            <input required id="login-password" type="password" autocomplete="current-password" class="field" />
           </div>
-          <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors w-full">Log in</button>
-          <p id="login-error" class="hidden text-[13px] text-bordeaux"></p>
-          <button id="forgot-btn" type="button" class="text-[13px] text-bordeaux underline underline-offset-4 hover:text-bordeaux-dark active:opacity-60 transition-colors">Forgot password?</button>
-          <p id="forgot-status" class="text-[13px] text-ink/60" role="status"></p>
-        </form>
-      </div>
-    </section>
-
-    <!-- Opened from the link in a password reset email -->
-    <section id="reset-view" class="hidden max-w-sm mx-auto md:mt-10">
-      <div class="admin-surface bg-white p-8 md:p-10">
-        <p class="label text-[10px] text-bordeaux mb-2">Owner access</p>
-        <h2 class="font-display text-[22px] leading-tight mb-6">Choose a new password</h2>
-        <form id="reset-form" class="space-y-5">
-          <div>
-            <label class="label text-[10px] text-ink/60 block mb-2" for="reset-password">New password (10 characters or more)</label>
-            <input required id="reset-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-          </div>
-          <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors w-full">Save password</button>
-          <p id="reset-status" class="text-[13px] text-ink/60" role="status"></p>
-        </form>
-      </div>
-    </section>
-
-    <!-- Admin panels -->
-    <section id="admin-view" class="hidden space-y-16">
-
-      <div>
-        <div class="mb-6 pb-3 border-b border-blush">
-          <h2 class="label text-[11px] text-bordeaux">Analytics</h2>
-        </div>
-
-        <div class="grid lg:grid-cols-3 gap-5 mb-5">
-          <div class="admin-surface bg-white lg:col-span-2 p-6">
-            <p class="label text-[10px] text-ink/60 mb-6">Orders (paid) — last 14 days</p>
-            <div id="orders-chart"></div>
-          </div>
-
-          <div class="flex flex-col gap-5">
-            <div class="bg-ink text-ivory p-6 flex-1 flex flex-col justify-between shadow-[0_14px_32px_-20px_rgba(26,19,21,0.5)]">
-              <div>
-                <p class="label text-[10px] text-blush mb-2">Payment conversion</p>
-                <h4 class="font-display text-[19px] leading-snug">Paid vs. total orders</h4>
-              </div>
-              <div class="mt-8">
-                <span id="conversion-value" class="font-display text-[32px] leading-none block mb-2">—</span>
-                <div class="w-full h-1.5 bg-ivory/20 overflow-hidden">
-                  <div id="conversion-bar" class="h-full bg-gold" style="width:0%"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="admin-surface bg-white p-6">
-              <p class="label text-[10px] text-ink/60 mb-2">Guest list</p>
-              <p id="signup-growth-text" class="text-[14px] text-ink/80 leading-relaxed">—</p>
-            </div>
-          </div>
-        </div>
-
-        <div id="analytics-stats" class="grid grid-cols-2 md:grid-cols-5 gap-4 [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1"></div>
-        <p id="analytics-status" class="text-[13px] text-ink/60 mt-4"></p>
-      </div>
-
-      <div class="space-y-4">
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">Site status</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5 flex items-center justify-between gap-4">
-            <p id="lock-status-text" class="text-[13px] text-ink/70">Loading…</p>
-            <button id="lock-toggle-btn" type="button" class="label text-[11px] border border-blush px-6 py-3 hover:border-bordeaux hover:text-bordeaux transition-colors flex-shrink-0">…</button>
-          </div>
-        </details>
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">Locked page</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5 space-y-6">
-            <div class="flex items-center justify-between gap-4 pb-6 border-b border-blush">
-              <div>
-                <p class="label text-[10px] text-ink/60 mb-1">Photo alternating</p>
-                <p id="lock-photos-alternate-text" class="text-[13px] text-ink/70">Loading…</p>
-              </div>
-              <button id="lock-photos-alternate-btn" type="button" class="label text-[11px] border border-blush px-6 py-3 hover:border-bordeaux hover:text-bordeaux transition-colors flex-shrink-0">…</button>
-            </div>
-            <div>
-              <div class="flex items-end justify-between mb-4">
-                <p class="text-[13px] text-ink/60 max-w-md">Shown on the locked landing page. With alternating on above, rotates through all of these, 30 minutes apart.</p>
-                <button id="add-lock-photo-btn" class="label text-[11px] underline-grow hover:text-bordeaux transition-colors flex-shrink-0 ml-4">+ Add photo</button>
-              </div>
-              <div id="lock-photos-list" class="grid sm:grid-cols-2 md:grid-cols-4 gap-5"></div>
-              <p id="lock-photos-status" class="text-[13px] text-ink/60 mt-4"></p>
-            </div>
-          </div>
-        </details>
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">Orders</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5">
-            <div id="orders-list" class="space-y-2"></div>
-            <p id="orders-list-status" class="text-[13px] text-ink/60 mt-4"></p>
-          </div>
-        </details>
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">Products</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5">
-            <div class="flex justify-end mb-4">
-              <button id="add-product-btn" class="label text-[11px] underline-grow hover:text-bordeaux transition-colors">+ Add product</button>
-            </div>
-            <div id="products-list" class="space-y-4"></div>
-            <p id="products-status" class="text-[13px] text-ink/60 mt-4"></p>
-          </div>
-        </details>
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">Debut</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5">
-            <p class="text-[13px] text-ink/60 mb-4">Photos shown in the homepage DEBUT slider.</p>
-            <div id="debut-images-list" class="grid sm:grid-cols-2 md:grid-cols-4 gap-5"></div>
-          </div>
-        </details>
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">The Vault</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5">
-            <div class="flex items-end justify-between mb-4">
-              <p class="text-[13px] text-ink/60 max-w-md">The gallery linked from the homepage's THE VAULT card — add as many photos as you like, each with its own name.</p>
-              <button id="add-vault-photo-btn" class="label text-[11px] underline-grow hover:text-bordeaux transition-colors flex-shrink-0 ml-4">+ Add photo</button>
-            </div>
-            <div id="vault-images-list" class="grid sm:grid-cols-2 md:grid-cols-4 gap-5"></div>
-            <p id="vault-images-status" class="text-[13px] text-ink/60 mt-4"></p>
-          </div>
-        </details>
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">Site images</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5">
-            <div id="site-images-list" class="grid sm:grid-cols-2 md:grid-cols-4 gap-5"></div>
-          </div>
-        </details>
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">Site copy</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5">
-            <form id="content-form" class="space-y-6"></form>
-            <button id="save-content-btn" type="submit" form="content-form" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors mt-6">Save site copy</button>
-            <p id="content-status" class="text-[13px] text-ink/60 mt-4"></p>
-          </div>
-        </details>
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">Newsletter signups</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5">
-            <p class="text-[13px] text-ink/60 mb-4">Every email collected from the guest-list form, newest first — entries from the last 7 days are marked new this week.</p>
-            <div id="newsletter-list" class="space-y-2 max-h-[28rem] overflow-y-auto"></div>
-            <p id="newsletter-list-status" class="text-[13px] text-ink/60 mt-4"></p>
-          </div>
-        </details>
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">Admin logins</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5">
-            <p class="text-[13px] text-ink/60 mb-4">Every login has full access: prices, orders, customer details and creating more logins.</p>
-            <div id="logins-list" class="space-y-2 mb-6"></div>
-            <form id="login-create-form" class="space-y-5 max-w-sm" autocomplete="off">
-              <div>
-                <label class="label text-[10px] text-ink/60 block mb-2" for="new-login-email">Email for the new login</label>
-                <input required id="new-login-email" type="email" autocomplete="off" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-              </div>
-              <div>
-                <label class="label text-[10px] text-ink/60 block mb-2" for="new-login-password">Temporary password (10 characters or more)</label>
-                <input required id="new-login-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-              </div>
-              <button id="login-submit" type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors">Create login</button>
-              <button id="login-cancel" type="button" class="hidden label text-[11px] border border-blush px-6 py-4 hover:border-bordeaux hover:text-bordeaux transition-colors">Cancel</button>
-              <p id="logins-status" class="text-[13px] text-ink/60" role="status"></p>
-            </form>
-          </div>
-        </details>
-
-        <details class="admin-accordion admin-surface bg-white">
-          <summary class="flex items-center justify-between px-6 py-5 cursor-pointer">
-            <h2 class="font-display text-[16px] text-ink">Change password</h2>
-            <svg class="chevron h-4 w-4 text-bordeaux flex-shrink-0" stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
-          </summary>
-          <div class="px-6 pb-6 border-t border-blush pt-5">
-            <p class="text-[13px] text-ink/60 mb-5">Changes the password for <span id="password-account" class="text-ink">your login</span> only. Other devices signed in with it are logged out.</p>
-            <form id="password-form" class="space-y-5 max-w-sm">
-              <input id="password-username" type="text" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true" />
-              <div>
-                <label class="label text-[10px] text-ink/60 block mb-2" for="current-password">Current password</label>
-                <input required id="current-password" type="password" autocomplete="current-password" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-              </div>
-              <div>
-                <label class="label text-[10px] text-ink/60 block mb-2" for="new-password">New password (10 characters or more)</label>
-                <input required id="new-password" type="password" autocomplete="new-password" minlength="10" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-              </div>
-              <div>
-                <label class="label text-[10px] text-ink/60 block mb-2" for="confirm-password">New password again</label>
-                <input required id="confirm-password" type="password" autocomplete="new-password" minlength="10" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
-              </div>
-              <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors">Change password</button>
-              <p id="password-status" class="text-[13px] text-ink/60" role="status"></p>
-            </form>
-          </div>
-        </details>
-
-      </div>
-
-    </section>
-
+      <p id="login-error" class="hidden text-bordeaux" role="alert"></p>
+      <button type="submit" class="btn btn-primary w-full !min-h-[48px]">Log in</button>
+      <button id="forgot-btn" type="button" class="link-btn">Forgot password?</button>
+      <p id="forgot-status" class="soft" role="status"></p>
+    </form>
   </div>
 </main>
+
+<!-- Opened from the link in a password reset email -->
+<main id="reset-view" class="gate hidden">
+  <div class="gate-photo"><img src="assets/img/house/about-w1200.webp" alt="" loading="lazy" /><img class="wordmark" src="brand_assets/wordmark-bordeaux-640.webp" alt="Tawel Style" /></div>
+  <div class="gate-form">
+    <img class="wordmark" src="brand_assets/wordmark-bordeaux-640.webp" alt="Tawel Style" />
+    <h1 class="text-[32px] leading-tight mb-8">Choose a new password</h1>
+    <form id="reset-form" class="space-y-5">
+          <div>
+            <label class="field-label" for="reset-password">New password (10 characters or more)</label>
+            <input required id="reset-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" class="field" />
+          </div>
+      <button type="submit" class="btn btn-primary w-full !min-h-[48px]">Save password</button>
+      <p id="reset-status" class="soft" role="status"></p>
+    </form>
+  </div>
+</main>
+
+<!-- Admin -->
+<div id="admin-view" class="shell hidden">
+  <aside class="side" id="side">
+    <div class="flex items-center justify-between px-6 py-5">
+      <a href="#overview" aria-label="Overview"><img class="wordmark" src="brand_assets/wordmark-bordeaux-640.webp" alt="Tawel Style" /></a>
+      <button id="menu-toggle" type="button" class="min-h-[44px] px-3 -mr-3 font-medium active:opacity-60" aria-expanded="false" aria-controls="side-nav">Menu</button>
+    </div>
+    <nav id="side-nav" class="side-nav" aria-label="Admin">
+      <a href="#overview" data-nav="overview">Overview</a>
+      <a href="#orders" data-nav="orders">Orders<span id="to-ship-count" class="side-count"></span></a>
+      <a href="#products" data-nav="products">Products</a>
+      <a href="#guests" data-nav="guests">Guest list</a>
+      <p>Website</p>
+      <a href="#text" data-nav="text">Text</a>
+      <a href="#photos" data-nav="photos">Photos</a>
+      <a href="#debut" data-nav="debut">Debut</a>
+      <a href="#vault" data-nav="vault">The Vault</a>
+      <a href="#locked" data-nav="locked">Locked page</a>
+      <p>Settings</p>
+      <a href="#logins" data-nav="logins">Admin logins</a>
+      <a href="#password" data-nav="password">Change password</a>
+      <a href="/" target="_blank" rel="noopener">View site</a>
+      <button id="logout-btn" type="button">Log out</button>
+    </nav>
+  </aside>
+
+  <main class="px-5 py-8 min-[900px]:px-12 min-[900px]:py-10">
+    <div class="card panel flex flex-wrap items-center justify-between gap-4 px-5 py-3 mb-8">
+      <p class="flex items-center gap-3"><span id="lock-badge" class="badge">…</span><span id="lock-status-text" class="soft">Checking the site…</span></p>
+      <button id="lock-toggle-btn" type="button" class="btn">…</button>
+    </div>
+
+    <section class="panel" data-panel="overview" aria-label="Overview" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">Overview</h1>
+          <p class="soft mt-1 max-w-xl">Sales and anything that needs you.</p>
+        </div>
+
+      </div>
+      <div id="analytics-stats" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4"></div>
+      <div class="grid lg:grid-cols-[3fr_2fr] gap-4">
+        <div class="card p-6">
+          <h2 class="text-[18px] mb-6">Paid orders, last 14 days</h2>
+          <div id="orders-chart"></div>
+        </div>
+        <div class="card p-6">
+          <h2 class="text-[18px] mb-4">Needs attention</h2>
+          <ul id="attention-list" class="list"></ul>
+        </div>
+      </div>
+      <p id="analytics-status" class="text-bordeaux mt-4" role="status"></p>
+    </section>
+
+    <section class="panel" data-panel="orders" aria-label="Orders" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">Orders</h1>
+          <p class="soft mt-1 max-w-xl">Open an order to see what to send and where.</p>
+        </div>
+        <div class="flex gap-2"><button id="orders-refresh" type="button" class="btn">Refresh</button><button id="orders-export" type="button" class="btn">Download CSV</button></div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div id="order-filters" class="chips" role="group" aria-label="Filter orders"></div>
+        <input id="order-search" type="search" class="field sm:!w-64" placeholder="Name, email or reference" aria-label="Search orders" />
+      </div>
+      <div class="card overflow-hidden">
+        <div id="orders-list" class="list"></div>
+        <p id="orders-list-status" class="empty" role="status"></p>
+      </div>
+      <p id="orders-toast" class="toast" role="status"></p>
+    </section>
+
+    <section class="panel" data-panel="products" aria-label="Products" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">Products</h1>
+          <p class="soft mt-1 max-w-xl">Open a product to change it. Changes show on the site as soon as you save.</p>
+        </div>
+        <button id="add-product-btn" type="button" class="btn btn-primary">Add product</button>
+      </div>
+      <div id="products-list" class="card list overflow-hidden"></div>
+      <p id="products-status" class="toast" role="status"></p>
+    </section>
+
+    <section class="panel" data-panel="guests" aria-label="Guest list" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">Guest list</h1>
+          <p class="soft mt-1 max-w-xl">Everyone who left their email on the site, newest first.</p>
+        </div>
+        <button id="guests-export" type="button" class="btn">Download CSV</button>
+      </div>
+      <div class="card overflow-hidden">
+        <div id="newsletter-list" class="list"></div>
+        <p id="newsletter-list-status" class="empty" role="status"></p>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="text" aria-label="Text" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">Text</h1>
+          <p class="soft mt-1 max-w-xl">The words on each page.</p>
+        </div>
+
+      </div>
+      <form id="content-form" class="space-y-5"></form>
+      <button id="save-content-btn" type="submit" form="content-form" class="btn btn-primary mt-6">Save text</button>
+      <p id="content-status" class="toast" role="status"></p>
+    </section>
+
+    <section class="panel" data-panel="photos" aria-label="Photos" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">Photos</h1>
+          <p class="soft mt-1 max-w-xl">A new photo goes live as soon as it uploads. Keep files under 1 MB so pages stay fast.</p>
+        </div>
+
+      </div>
+      <div id="site-images-list" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <section class="panel" data-panel="debut" aria-label="Debut" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">Debut</h1>
+          <p class="soft mt-1 max-w-xl">The four photos in the homepage row, with the name under each.</p>
+        </div>
+
+      </div>
+      <div id="debut-images-list" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5"></div>
+    </section>
+
+    <section class="panel" data-panel="vault" aria-label="The Vault" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">The Vault</h1>
+          <p class="soft mt-1 max-w-xl">The gallery page. Add as many photos as you like, each with its own name.</p>
+        </div>
+        <button id="add-vault-photo-btn" type="button" class="btn btn-primary">Add photo</button>
+      </div>
+      <div id="vault-images-list" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      <p id="vault-images-status" class="toast" role="status"></p>
+    </section>
+
+    <section class="panel" data-panel="locked" aria-label="Locked page" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">Locked page</h1>
+          <p class="soft mt-1 max-w-xl">What visitors see while the site is locked.</p>
+        </div>
+        <button id="add-lock-photo-btn" type="button" class="btn btn-primary">Add photo</button>
+      </div>
+      <div class="card flex flex-wrap items-center justify-between gap-4 p-5 mb-5">
+        <div>
+          <p class="font-medium">Rotate photos</p>
+          <p id="lock-photos-alternate-text" class="soft">Loading…</p>
+        </div>
+        <button id="lock-photos-alternate-btn" type="button" class="btn">…</button>
+      </div>
+      <div id="lock-photos-list" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      <p id="lock-photos-status" class="toast" role="status"></p>
+    </section>
+
+    <section class="panel" data-panel="logins" aria-label="Admin logins" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">Admin logins</h1>
+          <p class="soft mt-1 max-w-xl">Every login has full access: prices, orders, customer details and creating more logins.</p>
+        </div>
+
+      </div>
+      <div id="logins-list" class="card list overflow-hidden mb-6"></div>
+      <form id="login-create-form" class="card p-6 space-y-5 max-w-md" autocomplete="off">
+        <h2 id="login-form-title" class="text-[18px]">Create a login</h2>
+          <div>
+            <label class="field-label" for="new-login-email">Email</label>
+            <input required id="new-login-email" type="email" autocomplete="off" class="field" />
+          </div>
+          <div>
+            <label class="field-label" for="new-login-password">Temporary password (10 characters or more)</label>
+            <input required id="new-login-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" class="field" />
+          </div>
+        <div class="flex gap-2">
+          <button id="login-submit" type="submit" class="btn btn-primary">Create login</button>
+          <button id="login-cancel" type="button" class="btn hidden">Cancel</button>
+        </div>
+        <p id="logins-status" class="soft" role="status"></p>
+      </form>
+    </section>
+
+    <section class="panel" data-panel="password" aria-label="Change password" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-[28px] leading-tight">Change password</h1>
+          <p class="soft mt-1 max-w-xl">For <span id="password-account">your login</span> only. Other devices signed in with it are logged out.</p>
+        </div>
+
+      </div>
+      <form id="password-form" class="card p-6 space-y-5 max-w-md">
+        <input id="password-username" type="text" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true" />
+          <div>
+            <label class="field-label" for="current-password">Current password</label>
+            <input required id="current-password" type="password" autocomplete="current-password" class="field" />
+          </div>
+          <div>
+            <label class="field-label" for="new-password">New password (10 characters or more)</label>
+            <input required id="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" class="field" />
+          </div>
+          <div>
+            <label class="field-label" for="confirm-password">New password again</label>
+            <input required id="confirm-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" class="field" />
+          </div>
+        <button type="submit" class="btn btn-primary">Change password</button>
+        <p id="password-status" class="soft" role="status"></p>
+      </form>
+    </section>
+
+  </main>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-client.js"></script>

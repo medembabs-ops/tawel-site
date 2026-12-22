@@ -49,6 +49,9 @@ const KNOWN_TEXT_DEFAULTS = {
   'vault.subheading': 'An ongoing archive, added to as it happens.',
 };
 
+// Read now: the Supabase client clears a reset link's details from the address.
+const linkParams = new URLSearchParams(location.hash.slice(1));
+
 const loginView = document.getElementById('login-view');
 const adminView = document.getElementById('admin-view');
 const logoutBtn = document.getElementById('logout-btn');
@@ -961,12 +964,36 @@ async function loginsRequest(options = {}) {
 
 async function loadLogins() {
   const { logins } = await loginsRequest();
-  loginsList.innerHTML = logins.map(({ email, last_sign_in_at }) => `
-    <div class="border border-blush p-4 flex items-center justify-between gap-4">
-      <p class="text-[13px] truncate">${escapeHtml(email)}</p>
+  loginsList.innerHTML = logins.map(({ id, email, last_sign_in_at, you }) => `
+    <div class="border border-blush p-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <p class="text-[13px] truncate">${escapeHtml(email)}${you ? ' (you)' : ''}</p>
       <p class="text-[11px] text-ink/50 flex-shrink-0">${last_sign_in_at ? 'Last in ' + new Date(last_sign_in_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Never signed in'}</p>
+      ${you ? '' : `<button type="button" data-reset-login="${escapeHtml(id)}" data-email="${escapeHtml(email)}" class="w-full text-left text-[12px] text-bordeaux underline underline-offset-4 hover:text-bordeaux-dark active:opacity-60 transition-colors">Set a new password</button>`}
     </div>`).join('');
 }
+
+// The same form creates a login, or sets a new password for the one picked.
+let resettingLogin = null;
+function pickLogin(id, email) {
+  resettingLogin = id;
+  const field = document.getElementById('new-login-email');
+  field.value = email;
+  field.readOnly = Boolean(id);
+  document.getElementById('login-submit').textContent = id ? 'Set new password' : 'Create login';
+  document.getElementById('login-cancel').classList.toggle('hidden', !id);
+}
+loginsList.addEventListener('click', (e) => {
+  const { resetLogin, email } = e.target.dataset;
+  if (!resetLogin) return;
+  pickLogin(resetLogin, email);
+  sayLogins('');
+  document.getElementById('new-login-password').focus();
+});
+document.getElementById('login-cancel').addEventListener('click', () => {
+  loginCreateForm.reset();
+  pickLogin(null, '');
+  sayLogins('');
+});
 
 loginCreateForm.closest('details').addEventListener('toggle', (e) => {
   if (e.target.open) loadLogins().catch((error) => sayLogins(error.message, true));
@@ -974,19 +1001,22 @@ loginCreateForm.closest('details').addEventListener('toggle', (e) => {
 
 loginCreateForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const button = loginCreateForm.querySelector('button');
+  const button = document.getElementById('login-submit');
+  const id = resettingLogin;
   button.disabled = true;
-  sayLogins('Creating…');
+  sayLogins('Saving…');
   try {
     const { email } = await loginsRequest({
-      method: 'POST',
+      method: id ? 'PUT' : 'POST',
       body: JSON.stringify({
+        id,
         email: document.getElementById('new-login-email').value,
         password: document.getElementById('new-login-password').value,
       }),
     });
     loginCreateForm.reset();
-    sayLogins(`Login created for ${email}. Ask them to change the password after signing in.`);
+    pickLogin(null, '');
+    sayLogins(`${id ? 'New password set' : 'Login created'} for ${email}. Ask them to change the password after signing in.`);
     await loadLogins().catch(() => {});
   } catch (error) {
     sayLogins(error.message, true);
@@ -1040,6 +1070,60 @@ passwordForm.addEventListener('submit', async (e) => {
   }
 });
 
+// Every password box gets an eye to show what was typed.
+const EYE = '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"></path><circle cx="12" cy="12" r="2.8"></circle>';
+document.querySelectorAll('input[type="password"]').forEach((input) => {
+  const wrap = document.createElement('div');
+  wrap.className = 'relative';
+  input.replaceWith(wrap);
+  wrap.append(input);
+  input.classList.add('!pr-12');
+  const eye = document.createElement('button');
+  eye.type = 'button';
+  eye.className = 'absolute inset-y-0 right-0 w-12 flex items-center justify-center text-ink/50 hover:text-bordeaux active:opacity-60 transition-colors';
+  const draw = () => {
+    const shown = input.type === 'text';
+    eye.setAttribute('aria-label', shown ? 'Hide password' : 'Show password');
+    eye.innerHTML = `<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${EYE}${shown ? '<path d="M4 20L20 4"></path>' : ''}</svg>`;
+  };
+  eye.addEventListener('click', () => { input.type = input.type === 'text' ? 'password' : 'text'; draw(); });
+  // Never leave a password on screen once it has been sent.
+  input.form.addEventListener('submit', () => { input.type = 'password'; draw(); });
+  draw();
+  wrap.append(eye);
+});
+
+document.getElementById('forgot-btn').addEventListener('click', async (e) => {
+  const email = document.getElementById('login-email');
+  const status = document.getElementById('forgot-status');
+  if (!email.reportValidity()) return;
+  e.target.disabled = true;
+  const { error } = await supabaseClient.auth.resetPasswordForEmail(email.value, { redirectTo: location.origin + location.pathname });
+  // The same words either way, so this can't be used to find out who has a login.
+  status.textContent = error?.status === 429
+    ? 'Too many reset emails. Wait an hour, or ask another admin to set a new password for you.'
+    : 'If that email has a login, a reset link is on its way. If nothing arrives, ask another admin to set a new password for you.';
+  e.target.disabled = false;
+});
+
+function showReset() {
+  loginView.classList.add('hidden');
+  adminView.classList.add('hidden');
+  document.getElementById('reset-view').classList.remove('hidden');
+}
+
+document.getElementById('reset-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const password = document.getElementById('reset-password').value;
+  const status = document.getElementById('reset-status');
+  if (password.length < 10) { status.textContent = 'Use at least 10 characters.'; return; }
+  status.textContent = 'Saving…';
+  const { error } = await supabaseClient.auth.updateUser({ password });
+  if (error) { status.textContent = `Password not changed: ${error.message}`; return; }
+  await supabaseClient.auth.signOut({ scope: 'others' });
+  location.replace(location.pathname);
+});
+
 logoutBtn.addEventListener('click', async () => {
   await supabaseClient.auth.signOut();
   showLogin();
@@ -1052,6 +1136,16 @@ logoutBtn.addEventListener('click', async () => {
     return;
   }
   const { data } = await supabaseClient.auth.getSession();
+  if (linkParams.get('type') === 'recovery' && data.session) {
+    showReset();
+    return;
+  }
+  if (linkParams.has('error')) {
+    showLogin();
+    loginError.textContent = 'That reset link has expired or was already used. Ask for a new one.';
+    loginError.classList.remove('hidden');
+    return;
+  }
   if (data.session) {
     showAdmin();
     await Promise.all([loadProductsPanel(), loadContentPanel(), loadLockStatus(), loadAnalytics(), loadOrdersList(), loadNewsletterSignups(), loadVaultImages(), loadLockPhotosPanel(), loadLockPhotosAlternateToggle()]);

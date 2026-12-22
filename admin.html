@@ -43,6 +43,24 @@
           </div>
           <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors w-full">Log in</button>
           <p id="login-error" class="hidden text-[13px] text-bordeaux"></p>
+          <button id="forgot-btn" type="button" class="text-[13px] text-bordeaux underline underline-offset-4 hover:text-bordeaux-dark active:opacity-60 transition-colors">Forgot password?</button>
+          <p id="forgot-status" class="text-[13px] text-ink/60" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Opened from the link in a password reset email -->
+    <section id="reset-view" class="hidden max-w-sm mx-auto md:mt-10">
+      <div class="admin-surface bg-white p-8 md:p-10">
+        <p class="label text-[10px] text-bordeaux mb-2">Owner access</p>
+        <h2 class="font-display text-[22px] leading-tight mb-6">Choose a new password</h2>
+        <form id="reset-form" class="space-y-5">
+          <div>
+            <label class="label text-[10px] text-ink/60 block mb-2" for="reset-password">New password (10 characters or more)</label>
+            <input required id="reset-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
+          </div>
+          <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors w-full">Save password</button>
+          <p id="reset-status" class="text-[13px] text-ink/60" role="status"></p>
         </form>
       </div>
     </section>
@@ -245,7 +263,8 @@
                 <label class="label text-[10px] text-ink/60 block mb-2" for="new-login-password">Temporary password (10 characters or more)</label>
                 <input required id="new-login-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" class="w-full border border-blush focus:border-bordeaux outline-none px-4 py-3 text-[14px] bg-white" />
               </div>
-              <button type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors">Create login</button>
+              <button id="login-submit" type="submit" class="label text-[11px] bg-bordeaux text-ivory px-8 py-4 hover:bg-bordeaux-dark transition-colors">Create login</button>
+              <button id="login-cancel" type="button" class="hidden label text-[11px] border border-blush px-6 py-4 hover:border-bordeaux hover:text-bordeaux transition-colors">Cancel</button>
               <p id="logins-status" class="text-[13px] text-ink/60" role="status"></p>
             </form>
           </div>

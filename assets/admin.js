@@ -746,13 +746,30 @@ function previewCampaign() {
 }
 campaignForm.addEventListener('input', previewCampaign);
 
+// Shrinks a photo to twice the email's 600px width, so it stays sharp on phones
+// and loads quickly. Saved as JPG, which every email app can show.
+async function emailPhoto(file) {
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 1200 / image.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#FFFFFF';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+}
+
 // The top photo replaces the usual one; the second is extra.
 const campaignPhotoWords = { photo: 'Use my own photo', photo2: 'Add a photo' };
 function setCampaignPhoto(slot, url) {
   campaignPhotos[slot] = url;
   document.getElementById(`campaign-${slot}-label`).textContent = url ? 'Change photo' : campaignPhotoWords[slot];
   document.getElementById(`campaign-${slot}-remove`).classList.toggle('hidden', !url);
-  document.getElementById(`campaign-${slot}-status`).textContent = url ? 'Photo added.' : 'JPG or PNG, under 1 MB.';
+  document.getElementById(`campaign-${slot}-status`).textContent = url ? 'Photo added.' : 'JPG or PNG, up to 10 MB.';
   if (slot === 'photo2') document.getElementById('campaign-photo2-place').classList.toggle('hidden', !url);
   previewCampaign();
 }
@@ -763,12 +780,13 @@ Object.keys(campaignPhotos).forEach((slot) => {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    // Some email apps can't show other kinds, and big photos load slowly.
     if (!['image/jpeg', 'image/png'].includes(file.type)) { status.textContent = 'Use a JPG or PNG photo.'; return; }
-    if (file.size > 1024 * 1024) { status.textContent = 'That photo is over 1 MB. Use a smaller one.'; return; }
+    if (file.size > 10 * 1024 * 1024) { status.textContent = 'That photo is over 10 MB. Use a smaller one.'; return; }
     status.textContent = 'Uploading…';
-    const path = `campaign-${slot}-${Date.now()}.${file.type === 'image/png' ? 'png' : 'jpg'}`;
-    const { error } = await supabaseClient.storage.from('site-images').upload(path, file);
+    const photo = await emailPhoto(file).catch(() => null);
+    if (!photo) { status.textContent = 'That photo could not be opened. Try another one.'; return; }
+    const path = `campaign-${slot}-${Date.now()}.jpg`;
+    const { error } = await supabaseClient.storage.from('site-images').upload(path, photo);
     if (error) { status.textContent = `Upload failed: ${error.message}`; return; }
     setCampaignPhoto(slot, supabaseClient.storage.from('site-images').getPublicUrl(path).data.publicUrl);
   });

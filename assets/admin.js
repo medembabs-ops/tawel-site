@@ -408,6 +408,7 @@ function openPanel() {
   if (current.dataset.panel === 'overview') renderOverview();
   if (current.dataset.panel === 'logins') loadLogins().catch((error) => sayLogins(error.message, true));
   if (current.dataset.panel === 'password') showPasswordAccount();
+  if (current.dataset.panel === 'campaigns') openCampaigns();
 }
 
 function toggleMenu(open) {
@@ -677,6 +678,138 @@ document.getElementById('discounts-list').addEventListener('click', async (e) =>
     : await table.update({ active: !discounts.find((discount) => discount.code === code).active }).eq('code', code);
   discountsStatus.textContent = error ? `Update failed: ${error.message}` : action === 'delete' ? `${code} deleted.` : `${code} updated.`;
   if (!error) await loadDiscounts();
+});
+
+// ---- Campaigns: emails to the guest list, sent by /api/admin/campaigns
+const campaignForm = document.getElementById('campaign-form');
+const campaignStatus = document.getElementById('campaign-status');
+const campaignPhotoStatus = document.getElementById('campaign-photo-status');
+const campaignTestTo = document.getElementById('campaign-test-to');
+let campaignPhoto = '';
+let campaignPreviewTimer;
+
+async function campaignRequest(body) {
+  const { data } = await supabaseClient.auth.getSession();
+  const response = await fetch('/api/admin/campaigns', {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` },
+    body: body && JSON.stringify(body),
+  }).catch(() => null);
+  const result = await response?.json().catch(() => null);
+  if (!response?.ok || !result) throw new Error(result?.error || 'Could not reach the email service. Check Sent campaigns before trying again.');
+  return result;
+}
+
+const campaignFields = () => ({ ...Object.fromEntries(new FormData(campaignForm)), photo: campaignPhoto });
+
+async function openCampaigns() {
+  if (!campaignTestTo.value) {
+    const { data } = await supabaseClient.auth.getSession();
+    campaignTestTo.value = data.session?.user.email || '';
+  }
+  const notice = document.getElementById('campaign-notice');
+  const empty = document.getElementById('campaigns-empty');
+  try {
+    const { campaigns } = await campaignRequest();
+    notice.hidden = true;
+    document.getElementById('campaigns-list').innerHTML = campaigns.map((campaign) => `
+      <div class="flex items-center justify-between gap-4 px-5 py-4">
+        <span class="min-w-0"><span class="block font-medium truncate">${escapeHtml(campaign.subject)}</span><span class="soft text-[13px]">${shortDate(campaign.at)}</span></span>
+        <span class="badge ${campaign.status === 'sent' ? 'badge-good' : 'badge-due'}">${campaign.status === 'sent' ? 'Sent' : campaign.status === 'queued' ? 'Sending' : escapeHtml(campaign.status)}</span>
+      </div>`).join('');
+    empty.textContent = campaigns.length ? '' : 'None yet.';
+  } catch (error) {
+    notice.textContent = error.message;
+    notice.hidden = false;
+    empty.textContent = 'Could not load.';
+  }
+}
+
+function previewCampaign() {
+  clearTimeout(campaignPreviewTimer);
+  campaignPreviewTimer = setTimeout(async () => {
+    if (!campaignForm.checkValidity()) return;
+    const fields = campaignFields();
+    const frame = document.getElementById('campaign-preview');
+    const empty = document.getElementById('campaign-preview-empty');
+    try {
+      const { html } = await campaignRequest({ action: 'preview', ...fields });
+      if (JSON.stringify(fields) !== JSON.stringify(campaignFields())) return;
+      frame.srcdoc = html;
+      frame.hidden = false;
+      empty.hidden = true;
+    } catch (error) {
+      frame.hidden = true;
+      empty.hidden = false;
+      empty.textContent = error.message;
+    }
+  }, 500);
+}
+campaignForm.addEventListener('input', previewCampaign);
+
+function setCampaignPhoto(url) {
+  campaignPhoto = url;
+  document.getElementById('campaign-photo-label').textContent = url ? 'Change photo' : 'Add photo';
+  document.getElementById('campaign-photo-remove').classList.toggle('hidden', !url);
+  campaignPhotoStatus.textContent = url ? 'Photo added.' : 'JPG or PNG, under 1 MB.';
+  previewCampaign();
+}
+document.getElementById('campaign-photo-remove').addEventListener('click', () => setCampaignPhoto(''));
+document.getElementById('campaign-photo').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  // Some email apps can't show other kinds, and big photos load slowly.
+  if (!['image/jpeg', 'image/png'].includes(file.type)) { campaignPhotoStatus.textContent = 'Use a JPG or PNG photo.'; return; }
+  if (file.size > 1024 * 1024) { campaignPhotoStatus.textContent = 'That photo is over 1 MB. Use a smaller one.'; return; }
+  campaignPhotoStatus.textContent = 'Uploading…';
+  const path = `campaign-${Date.now()}.${file.type === 'image/png' ? 'png' : 'jpg'}`;
+  const { error } = await supabaseClient.storage.from('site-images').upload(path, file);
+  if (error) { campaignPhotoStatus.textContent = `Upload failed: ${error.message}`; return; }
+  setCampaignPhoto(supabaseClient.storage.from('site-images').getPublicUrl(path).data.publicUrl);
+});
+
+async function runCampaign(button, busy, body, done) {
+  const label = button.textContent;
+  const buttons = [document.getElementById('campaign-test'), document.getElementById('campaign-send')];
+  buttons.forEach((entry) => { entry.disabled = true; });
+  button.textContent = busy;
+  campaignStatus.textContent = '';
+  try {
+    await campaignRequest(body);
+    campaignStatus.textContent = done;
+    return true;
+  } catch (error) {
+    campaignStatus.textContent = error.message;
+    return false;
+  } finally {
+    button.textContent = label;
+    buttons.forEach((entry) => { entry.disabled = false; });
+  }
+}
+
+document.getElementById('campaign-test').addEventListener('click', (e) => {
+  campaignTestTo.required = true;
+  const ready = campaignForm.reportValidity();
+  campaignTestTo.required = false;
+  if (ready) runCampaign(e.target, 'Sending…', { action: 'test', to: campaignTestTo.value, ...campaignFields() }, `Test sent to ${campaignTestTo.value}.`);
+});
+
+campaignForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const locked = lockToggleBtn.dataset.locked === 'true' ? '\n\nThe site is locked, so people who open it from the email will see the locked page.' : '';
+  if (!confirm(`Send this to the guest list (${plural(guests.length, 'person').replace('persons', 'people')}, minus anyone who has unsubscribed)? It can't be taken back.${locked}`)) return;
+  const sent = await runCampaign(document.getElementById('campaign-send'), 'Sending, keep this page open…', { action: 'send', ...campaignFields() }, 'Campaign sent. It can take a few minutes to reach everyone.');
+  if (sent) {
+    campaignForm.reset();
+    setCampaignPhoto('');
+    campaignTestTo.value = '';
+    document.getElementById('campaign-preview').hidden = true;
+    const empty = document.getElementById('campaign-preview-empty');
+    empty.textContent = 'Fill in the subject, headline and message to see the email.';
+    empty.hidden = false;
+  }
+  await openCampaigns();
 });
 
 async function loadContentPanel() {
@@ -1087,6 +1220,7 @@ async function loadLockStatus() {
   badge.className = `badge ${locked ? 'badge-due' : 'badge-good'}`;
   lockToggleBtn.textContent = locked ? 'Unlock site' : 'Lock site';
   lockToggleBtn.dataset.locked = String(locked);
+  document.querySelectorAll('[data-role="view-site"]').forEach((link) => { link.textContent = locked ? 'Preview site' : 'View site'; });
 }
 
 lockToggleBtn.addEventListener('click', async () => {

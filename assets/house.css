@@ -654,3 +654,10 @@ dialog.sheet[open] { transform: none; }
   .pic > img, .pdp-media:hover > img { transform: none !important; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 }
+
+/* Shown to a logged-in admin looking at the site while it is locked */
+.preview-bar { position: fixed; z-index: 60; left: 50%; bottom: 16px; translate: -50% 0; display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100vw - 24px); padding: 4px 6px 4px 18px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 14px; line-height: 1.35; box-shadow: 0 12px 32px -12px rgba(67, 0, 10, 0.5); }
+.preview-bar a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 4px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.preview-bar a:hover { background: rgba(255, 255, 255, 0.14); }
+.preview-bar a:active { opacity: 0.7; }
+.preview-bar a:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }

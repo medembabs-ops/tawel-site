@@ -36,13 +36,8 @@ const heading = (text) => `<h2 style="margin:0 0 12px;font:400 20px/1.3 ${SERIF}
 // The block stripe of the rugby polo, as in the site's footer.
 const stripe = [BORDEAUX, '#FFFFFF', BORDEAUX].map((colour) => `<tr><td height="14" bgcolor="${colour}" style="height:14px;font-size:0;line-height:0;background:${colour}">&nbsp;</td></tr>`).join('');
 
-function layout({ order, preview, title, intro, photo, photoAlt, itemsTitle }) {
-  const items = order.items.map((item) => `
-    <tr>
-      <td style="padding:14px 0;border-top:1px solid ${RULE};font:400 15px/1.5 ${SANS};color:${INK}">${esc(item.name)}<br><span style="font-size:13px;color:${SOFT}">${item.size ? `Size ${esc(item.size)}, ` : ''}quantity ${Number(item.qty)}</span></td>
-      <td align="right" valign="top" style="padding:14px 0 14px 16px;border-top:1px solid ${RULE};font:400 15px/1.5 ${SANS};color:${INK};white-space:nowrap">${esc(money(order, item.price * item.qty))}</td>
-    </tr>`).join('');
-
+// The frame every email shares: masthead, optional photo, content, footer.
+function frame({ title, preview, photo, photoAlt, content, footer = '' }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -58,20 +53,31 @@ function layout({ order, preview, title, intro, photo, photoAlt, itemsTitle }) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F6F2EC"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="width:100%;max-width:600px;background:#FFFFFF">
 <tr><td align="center" bgcolor="${BORDEAUX}" style="padding:30px 24px;background:${BORDEAUX}"><a href="${SITE}" style="color:#FFFFFF;text-decoration:none;font:400 28px/1 ${SERIF}"><img src="${SITE}/assets/img/email/wordmark-white.png" width="220" alt="Tawel Style" style="display:block;width:220px;height:auto;border:0;color:#FFFFFF"></a></td></tr>
-<tr><td><img src="${SITE}/assets/img/email/${photo}" width="600" alt="${esc(photoAlt)}" style="display:block;width:100%;height:auto;border:0"></td></tr>
-${row(`<h1 class="title" style="margin:0 0 14px;font:400 38px/1.12 ${SERIF};letter-spacing:-0.02em;color:${BORDEAUX}">${esc(title)}</h1>
+${photo ? `<tr><td><img src="${esc(photo)}" width="600" alt="${esc(photoAlt)}" style="display:block;width:100%;height:auto;border:0"></td></tr>\n` : ''}${content}
+${stripe}
+<tr><td align="center" bgcolor="${BORDEAUX}" style="padding:22px 24px 30px;background:${BORDEAUX};font:400 13px/1.6 ${SANS};color:#F6F2EC"><a href="${SITE}" style="color:#F6F2EC">tawelstyle.com</a>${footer}</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>`;
+}
+
+const headline = (title) => `<h1 class="title" style="margin:0 0 14px;font:400 38px/1.12 ${SERIF};letter-spacing:-0.02em;color:${BORDEAUX}">${esc(title)}</h1>`;
+
+function layout({ order, preview, title, intro, photo, photoAlt, itemsTitle }) {
+  const items = order.items.map((item) => `
+    <tr>
+      <td style="padding:14px 0;border-top:1px solid ${RULE};font:400 15px/1.5 ${SANS};color:${INK}">${esc(item.name)}<br><span style="font-size:13px;color:${SOFT}">${item.size ? `Size ${esc(item.size)}, ` : ''}quantity ${Number(item.qty)}</span></td>
+      <td align="right" valign="top" style="padding:14px 0 14px 16px;border-top:1px solid ${RULE};font:400 15px/1.5 ${SANS};color:${INK};white-space:nowrap">${esc(money(order, item.price * item.qty))}</td>
+    </tr>`).join('');
+
+  return frame({ title, preview, photo: `${SITE}/assets/img/email/${photo}`, photoAlt, content: `${row(`${headline(title)}
 <p style="margin:0;font:400 16px/1.65 ${SANS};color:${INK}">${esc(intro)}</p>`, 'padding-top:40px;padding-bottom:36px;')}
 ${row(`${heading(itemsTitle)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${items}${extras(order).map(([label, value]) => `
     <tr><td style="padding:14px 0;border-top:1px solid ${RULE};font:400 15px/1.5 ${SANS};color:${INK}">${esc(label)}</td><td align="right" style="padding:14px 0;border-top:1px solid ${RULE};font:400 15px/1.5 ${SANS};color:${INK};white-space:nowrap">${esc(value)}</td></tr>`).join('')}
     <tr><td style="padding:16px 0 0;border-top:1px solid ${INK};font:600 16px/1.5 ${SANS};color:${INK}">Total paid</td><td align="right" style="padding:16px 0 0;border-top:1px solid ${INK};font:600 16px/1.5 ${SANS};color:${INK};white-space:nowrap">${esc(money(order, order.amount))}</td></tr></table>`, 'padding-bottom:36px;')}
 ${row(`${heading('Delivering to')}<p style="margin:0;font:400 15px/1.65 ${SANS};color:${INK}">${address(order).map(esc).join('<br>')}</p>`, 'padding-bottom:36px;')}
-${row(`<p style="margin:0;font:400 14px/1.65 ${SANS};color:${SOFT}">Questions about your order? Reply to this email and we will help.<br>Order reference: <span style="word-break:break-all">${esc(order.reference)}</span></p>`, 'padding-bottom:40px;')}
-${stripe}
-<tr><td align="center" bgcolor="${BORDEAUX}" style="padding:22px 24px 30px;background:${BORDEAUX};font:400 13px/1.6 ${SANS};color:#F6F2EC"><a href="${SITE}" style="color:#F6F2EC">tawelstyle.com</a></td></tr>
-</table>
-</td></tr></table>
-</body>
-</html>`;
+${row(`<p style="margin:0;font:400 14px/1.65 ${SANS};color:${SOFT}">Questions about your order? Reply to this email and we will help.<br>Order reference: <span style="word-break:break-all">${esc(order.reference)}</span></p>`, 'padding-bottom:40px;')}` });
 }
 
 function plainText({ order, title, intro, itemsTitle }) {
@@ -128,4 +134,27 @@ export async function sendOrderEmail(env, kind, order, { to = order.customer_ema
     console.error('Order email failed', kind, error.name);
     return false;
   }
+}
+
+// Campaign emails, written in the admin and sent by Resend as a Broadcast,
+// which puts each person's own link in place of UNSUBSCRIBE.
+export const CAMPAIGN_FROM = 'Tawel Style <hello@tawelstyle.com>';
+export { REPLY_TO, SITE };
+export const UNSUBSCRIBE = '{{{RESEND_UNSUBSCRIBE_URL}}}';
+
+export function campaignEmail({ subject, title, message, photo, buttonLabel, buttonLink }, unsubscribe = UNSUBSCRIBE) {
+  const paragraphs = message.split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean);
+  const button = buttonLabel ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px"><tr><td bgcolor="${BORDEAUX}" style="background:${BORDEAUX}"><a href="${esc(buttonLink)}" style="display:inline-block;padding:15px 30px;font:500 15px/1.2 ${SANS};color:#FFFFFF;text-decoration:none">${esc(buttonLabel)}</a></td></tr></table>` : '';
+  return {
+    subject,
+    html: frame({
+      title,
+      preview: paragraphs[0].slice(0, 120),
+      photo,
+      photoAlt: '',
+      content: row(headline(title) + paragraphs.map((text, i) => `<p style="margin:${i ? 16 : 0}px 0 0;font:400 16px/1.65 ${SANS};color:${INK}">${esc(text).replaceAll('\n', '<br>')}</p>`).join('') + button, 'padding-top:40px;padding-bottom:44px;'),
+      footer: `<br><br>You joined the Tawel Style guest list.<br><a href="${unsubscribe}" style="color:#F6F2EC">Unsubscribe</a>`,
+    }),
+    text: [title, '', paragraphs.join('\n\n'), '', ...(buttonLabel ? [`${buttonLabel}: ${buttonLink}`, ''] : []), 'You joined the Tawel Style guest list.', `Unsubscribe: ${unsubscribe}`].join('\n'),
+  };
 }

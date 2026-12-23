@@ -72,6 +72,11 @@ sending key to Vercel as `RESEND_API_KEY`. Without it, orders work and no email
 is sent. To see both emails, run
 `node scripts/send-test-emails.mjs you@example.com`.
 
+**Campaigns** in the admin emails the guest list as a Resend Broadcast, from
+`hello@tawelstyle.com`. This needs `RESEND_API_KEY` to be a **Full access** key.
+Guests are copied to a Resend segment called "Tawel Style guest list" on each
+send, and Resend handles unsubscribing. The free plan covers 1,000 contacts.
+
 ### Stock
 
 A paid order lowers the stock of each piece in it, once per order. Pieces with

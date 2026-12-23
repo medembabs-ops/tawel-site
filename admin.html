@@ -67,6 +67,7 @@
       <a href="#delivery" data-nav="delivery">Delivery</a>
       <a href="#discounts" data-nav="discounts">Discounts</a>
       <a href="#guests" data-nav="guests">Guest list</a>
+      <a href="#campaigns" data-nav="campaigns">Campaigns</a>
       <p>Website</p>
       <a href="#text" data-nav="text">Text</a>
       <a href="#photos" data-nav="photos">Photos</a>
@@ -76,7 +77,7 @@
       <p>Settings</p>
       <a href="#logins" data-nav="logins">Admin logins</a>
       <a href="#password" data-nav="password">Change password</a>
-      <a href="/" target="_blank" rel="noopener">View site</a>
+      <a href="/" target="_blank" rel="noopener" data-role="view-site">View site</a>
       <button id="logout-btn" type="button">Log out</button>
     </nav>
   </aside>
@@ -84,7 +85,10 @@
   <main class="px-5 py-8 min-[900px]:px-12 min-[900px]:py-10">
     <div class="card panel flex flex-wrap items-center justify-between gap-4 px-5 py-3 mb-8">
       <p class="flex items-center gap-3"><span id="lock-badge" class="badge">…</span><span id="lock-status-text" class="soft">Checking the site…</span></p>
-      <button id="lock-toggle-btn" type="button" class="btn">…</button>
+      <div class="flex flex-wrap gap-2">
+        <a href="/" target="_blank" rel="noopener" class="btn" data-role="view-site">View site</a>
+        <button id="lock-toggle-btn" type="button" class="btn">…</button>
+      </div>
     </div>
 
     <section class="panel" data-panel="overview" aria-label="Overview" hidden>
@@ -194,6 +198,49 @@
       </div>
     </section>
 
+    <section class="panel" data-panel="campaigns" aria-label="Campaigns" hidden>
+      <div class="mb-6">
+        <h1 class="text-[28px] leading-tight">Campaigns</h1>
+        <p class="soft mt-1 max-w-xl">Write an email to everyone on the guest list. Each one has an unsubscribe link, and people who use it are left out next time.</p>
+      </div>
+      <p id="campaign-notice" class="card px-5 py-4 mb-5 text-bordeaux" role="status" hidden></p>
+      <div class="grid lg:grid-cols-2 gap-5 mb-8 items-start">
+        <form id="campaign-form" class="card p-6 space-y-5" autocomplete="off">
+          <label class="block"><span class="field-label">Subject</span><input name="subject" type="text" required maxlength="150" class="field" /></label>
+          <label class="block"><span class="field-label">Headline</span><input name="title" type="text" required maxlength="150" class="field" /></label>
+          <label class="block"><span class="field-label">Message (leave an empty line between paragraphs)</span><textarea name="message" rows="8" required maxlength="10000" class="field"></textarea></label>
+          <div>
+            <p class="field-label">Photo (optional)</p>
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
+              <label class="link-btn"><span id="campaign-photo-label">Add photo</span><input id="campaign-photo" type="file" accept="image/jpeg,image/png" class="sr-only" /></label>
+              <button id="campaign-photo-remove" type="button" class="link-btn hidden">Remove</button>
+              <span id="campaign-photo-status" class="soft text-[13px]" role="status">JPG or PNG, under 1 MB.</span>
+            </div>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-5">
+            <label class="block"><span class="field-label">Button (empty for none)</span><input name="buttonLabel" type="text" maxlength="40" value="Shop now" class="field" /></label>
+            <label class="block"><span class="field-label">Button opens</span><input name="buttonLink" type="url" pattern="https://.+" title="A link that starts with https://" value="https://www.tawelstyle.com/shop" class="field" /></label>
+          </div>
+          <div class="flex flex-wrap items-end gap-3">
+            <label class="block flex-1 min-w-[200px]"><span class="field-label">Send a test to</span><input id="campaign-test-to" type="email" class="field" /></label>
+            <button id="campaign-test" type="button" class="btn !min-h-[42px]">Send test</button>
+          </div>
+          <button id="campaign-send" type="submit" class="btn btn-primary w-full !min-h-[48px]">Send to the guest list</button>
+        </form>
+        <div class="card overflow-hidden">
+          <h2 class="text-[18px] px-6 pt-5 pb-4">Preview</h2>
+          <iframe id="campaign-preview" title="Email preview" sandbox="" class="block w-full h-[640px] border-0 border-t border-solid" style="border-color:var(--rule)" hidden></iframe>
+          <p id="campaign-preview-empty" class="soft px-6 pb-6">Fill in the subject, headline and message to see the email.</p>
+        </div>
+      </div>
+      <h2 class="text-[18px] mb-4">Sent campaigns</h2>
+      <div class="card overflow-hidden">
+        <div id="campaigns-list" class="list"></div>
+        <p id="campaigns-empty" class="empty" role="status"></p>
+      </div>
+      <p id="campaign-status" class="toast" role="status"></p>
+    </section>
+
     <section class="panel" data-panel="text" aria-label="Text" hidden>
       <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
@@ -247,7 +294,10 @@
           <h1 class="text-[28px] leading-tight">Locked page</h1>
           <p class="soft mt-1 max-w-xl">What visitors see while the site is locked.</p>
         </div>
-        <button id="add-lock-photo-btn" type="button" class="btn btn-primary">Add photo</button>
+        <div class="flex flex-wrap gap-2">
+          <a href="/?lock" target="_blank" rel="noopener" class="btn">See this page</a>
+          <button id="add-lock-photo-btn" type="button" class="btn btn-primary">Add photo</button>
+        </div>
       </div>
       <div class="card flex flex-wrap items-center justify-between gap-4 p-5 mb-5">
         <div>

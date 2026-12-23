@@ -50,7 +50,21 @@ async function isSiteLocked() {
   if (['localhost', '127.0.0.1'].includes(location.hostname)) {
     return new URLSearchParams(location.search).has('lock');
   }
-  return SITE_CONTENT['site.locked'] === 'true';
+  const locked = SITE_CONTENT['site.locked'] === 'true';
+  // Someone logged in to the admin in this browser sees the site as it will
+  // open, with a reminder that visitors don't. ?lock shows them the locked page.
+  const { data } = locked && supabaseClient ? await supabaseClient.auth.getSession() : {};
+  if (!data?.session || new URLSearchParams(location.search).has('lock')) return locked;
+  showPreviewBar();
+  return false;
+}
+
+function showPreviewBar() {
+  document.body.insertAdjacentHTML('beforeend', `
+    <aside class="preview-bar" aria-label="Preview">
+      <p>Preview. Visitors see the locked page.</p>
+      <a href="admin.html">Admin</a>
+    </aside>`);
 }
 
 // Email capture for the locked page: inserts into the guest_list table

@@ -138,7 +138,7 @@ export async function sendOrderEmail(env, kind, order, { to = order.customer_ema
 
 // Campaign emails, written in the admin and sent by Resend as a Broadcast,
 // which puts each person's own link in place of UNSUBSCRIBE.
-export const CAMPAIGN_FROM = 'Tawel Style <hello@tawelstyle.com>';
+export const CAMPAIGN_FROM = 'Tawel Style <info@tawelstyle.com>';
 export { REPLY_TO, SITE };
 export const UNSUBSCRIBE = '{{{RESEND_UNSUBSCRIBE_URL}}}';
 

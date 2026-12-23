@@ -749,7 +749,7 @@ campaignForm.addEventListener('input', previewCampaign);
 
 function setCampaignPhoto(url) {
   campaignPhoto = url;
-  document.getElementById('campaign-photo-label').textContent = url ? 'Change photo' : 'Add photo';
+  document.getElementById('campaign-photo-label').textContent = url ? 'Change photo' : 'Use my own photo';
   document.getElementById('campaign-photo-remove').classList.toggle('hidden', !url);
   campaignPhotoStatus.textContent = url ? 'Photo added.' : 'JPG or PNG, under 1 MB.';
   previewCampaign();

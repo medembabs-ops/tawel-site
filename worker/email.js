@@ -150,11 +150,13 @@ export function campaignEmail({ subject, title, message, photo, buttonLabel, but
     html: frame({
       title,
       preview: paragraphs[0].slice(0, 120),
-      photo,
-      photoAlt: '',
-      content: row(headline(title) + paragraphs.map((text, i) => `<p style="margin:${i ? 16 : 0}px 0 0;font:400 16px/1.65 ${SANS};color:${INK}">${esc(text).replaceAll('\n', '<br>')}</p>`).join('') + button, 'padding-top:40px;padding-bottom:44px;'),
+      // The order emails' photo, unless the owner adds one.
+      photo: photo || `${SITE}/assets/img/email/confirmed.jpg`,
+      photoAlt: photo ? '' : 'Two players in burgundy and white Tawel Style rugby polos',
+      content: row(headline(title) + paragraphs.map((text, i) => `<p style="margin:${i ? 16 : 0}px 0 0;font:400 16px/1.65 ${SANS};color:${INK}">${esc(text).replaceAll('\n', '<br>')}</p>`).join('') + button, 'padding-top:40px;padding-bottom:36px;')
+        + row(`<p style="margin:0;font:400 14px/1.65 ${SANS};color:${SOFT}">Questions? Reply to this email and we will help.</p>`, 'padding-bottom:40px;'),
       footer: `<br><br>You joined the Tawel Style guest list.<br><a href="${unsubscribe}" style="color:#F6F2EC">Unsubscribe</a>`,
     }),
-    text: [title, '', paragraphs.join('\n\n'), '', ...(buttonLabel ? [`${buttonLabel}: ${buttonLink}`, ''] : []), 'You joined the Tawel Style guest list.', `Unsubscribe: ${unsubscribe}`].join('\n'),
+    text: [title, '', paragraphs.join('\n\n'), '', ...(buttonLabel ? [`${buttonLabel}: ${buttonLink}`, ''] : []), 'Questions? Reply to this email and we will help.', '', 'You joined the Tawel Style guest list.', `Unsubscribe: ${unsubscribe}`].join('\n'),
   };
 }

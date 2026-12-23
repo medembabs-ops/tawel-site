@@ -5,6 +5,16 @@ import { UNSUBSCRIBE, campaignEmail } from '../worker/email.js';
 
 const draft = { subject: 'The new polo', title: 'It is <here>', message: 'First line\nsecond {{{contact.email}}}\n\nLast', photo: '', buttonLabel: 'Shop now', buttonLink: 'https://www.tawelstyle.com/shop' };
 
+const PHOTO = 'https://swncfkwtfhbiqxfgbaff.supabase.co/storage/v1/object/public/site-images/a.jpg';
+
+test('the second photo goes after the chosen paragraph', () => {
+  const order = (photo2After, message = 'One.\n\nTwo.\n\nThree.') => campaignEmail({ ...draft, message, photo2: PHOTO, photo2After }).html.match(/One\.|Two\.|Three\.|a\.jpg|Shop now/g).slice(1).join(' ');
+  assert.equal(order(1), 'One. a.jpg Two. Three. Shop now');
+  assert.equal(order(2), 'One. Two. a.jpg Three. Shop now');
+  assert.equal(order(9), 'One. Two. Three. a.jpg Shop now');
+  assert.ok(!campaignEmail(draft).html.includes('a.jpg'));
+});
+
 function setup(t, { restricted = false, guests = [{ id: 1, email: 'Ada@Example.com' }, { id: 2, email: 'ada@example.com ' }, { id: 5, email: 'x@y.z,evil' }] } = {}) {
   const before = { ...process.env };
   t.after(() => { for (const name of ['SUPABASE_SERVICE_ROLE_KEY', 'RESEND_API_KEY']) { if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name]; } });
@@ -58,7 +68,7 @@ test('only a signed-in admin may send', async t => {
 
 test('refuses unfinished emails, foreign photos and unsafe links', async t => {
   const { state, call } = setup(t);
-  for (const change of [{ subject: ' ' }, { message: '' }, { photo: 'https://elsewhere.example/a.jpg' }, { buttonLink: 'javascript:alert(1)' }, { buttonLink: '' }]) {
+  for (const change of [{ subject: ' ' }, { message: '' }, { photo: 'https://elsewhere.example/a.jpg' }, { photo2: 'https://elsewhere.example/a.jpg', photo2After: '1' }, { photo2: PHOTO }, { buttonLink: 'javascript:alert(1)' }, { buttonLink: '' }]) {
     assert.equal((await call('owner', { action: 'send', ...draft, ...change })).status, 400);
   }
   assert.equal(state.sends, 0);

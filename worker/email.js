@@ -142,9 +142,12 @@ export const CAMPAIGN_FROM = 'Tawel Style <info@tawelstyle.com>';
 export { REPLY_TO, SITE };
 export const UNSUBSCRIBE = '{{{RESEND_UNSUBSCRIBE_URL}}}';
 
-export function campaignEmail({ subject, title, message, photo, buttonLabel, buttonLink }, unsubscribe = UNSUBSCRIBE) {
+export function campaignEmail({ subject, title, message, photo, photo2, photo2After, buttonLabel, buttonLink }, unsubscribe = UNSUBSCRIBE) {
   const paragraphs = message.split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean);
-  const button = buttonLabel ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px"><tr><td bgcolor="${BORDEAUX}" style="background:${BORDEAUX}"><a href="${esc(buttonLink)}" style="display:inline-block;padding:15px 30px;font:500 15px/1.2 ${SANS};color:#FFFFFF;text-decoration:none">${esc(buttonLabel)}</a></td></tr></table>` : '';
+  // The second photo goes after the chosen paragraph, splitting the text in two.
+  const split = photo2 ? Math.min(photo2After, paragraphs.length) : paragraphs.length;
+  const copy = (list) => list.map((text, i) => `<p style="margin:${i ? 16 : 0}px 0 0;font:400 16px/1.65 ${SANS};color:${INK}">${esc(text).replaceAll('\n', '<br>')}</p>`).join('');
+  const button = buttonLabel ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:${photo2 && split === paragraphs.length ? 0 : 28}px"><tr><td bgcolor="${BORDEAUX}" style="background:${BORDEAUX}"><a href="${esc(buttonLink)}" style="display:inline-block;padding:15px 30px;font:500 15px/1.2 ${SANS};color:#FFFFFF;text-decoration:none">${esc(buttonLabel)}</a></td></tr></table>` : '';
   return {
     subject,
     html: frame({
@@ -153,7 +156,11 @@ export function campaignEmail({ subject, title, message, photo, buttonLabel, but
       // The order emails' photo, unless the owner adds one.
       photo: photo || `${SITE}/assets/img/email/confirmed.jpg`,
       photoAlt: photo ? '' : 'Two players in burgundy and white Tawel Style rugby polos',
-      content: row(headline(title) + paragraphs.map((text, i) => `<p style="margin:${i ? 16 : 0}px 0 0;font:400 16px/1.65 ${SANS};color:${INK}">${esc(text).replaceAll('\n', '<br>')}</p>`).join('') + button, 'padding-top:40px;padding-bottom:36px;')
+      content: (photo2
+        ? row(headline(title) + copy(paragraphs.slice(0, split)), 'padding-top:40px;padding-bottom:32px;')
+          + `<tr><td><img src="${esc(photo2)}" width="600" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>`
+          + row(copy(paragraphs.slice(split)) + button, `padding-top:32px;padding-bottom:${button || split < paragraphs.length ? 36 : 0}px;`)
+        : row(headline(title) + copy(paragraphs) + button, 'padding-top:40px;padding-bottom:36px;'))
         + row(`<p style="margin:0;font:400 14px/1.65 ${SANS};color:${SOFT}">Questions? Reply to this email and we will help.</p>`, 'padding-bottom:40px;'),
       footer: `<br><br>You joined the Tawel Style guest list.<br><a href="${unsubscribe}" style="color:#F6F2EC">Unsubscribe</a>`,
     }),

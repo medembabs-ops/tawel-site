@@ -683,9 +683,8 @@ document.getElementById('discounts-list').addEventListener('click', async (e) =>
 // ---- Campaigns: emails to the guest list, sent by /api/admin/campaigns
 const campaignForm = document.getElementById('campaign-form');
 const campaignStatus = document.getElementById('campaign-status');
-const campaignPhotoStatus = document.getElementById('campaign-photo-status');
 const campaignTestTo = document.getElementById('campaign-test-to');
-let campaignPhoto = '';
+const campaignPhotos = { photo: '', photo2: '' };
 let campaignPreviewTimer;
 
 async function campaignRequest(body) {
@@ -700,7 +699,7 @@ async function campaignRequest(body) {
   return result;
 }
 
-const campaignFields = () => ({ ...Object.fromEntries(new FormData(campaignForm)), photo: campaignPhoto });
+const campaignFields = () => ({ ...Object.fromEntries(new FormData(campaignForm)), ...campaignPhotos });
 
 async function openCampaigns() {
   if (!campaignTestTo.value) {
@@ -747,27 +746,51 @@ function previewCampaign() {
 }
 campaignForm.addEventListener('input', previewCampaign);
 
-function setCampaignPhoto(url) {
-  campaignPhoto = url;
-  document.getElementById('campaign-photo-label').textContent = url ? 'Change photo' : 'Use my own photo';
-  document.getElementById('campaign-photo-remove').classList.toggle('hidden', !url);
-  campaignPhotoStatus.textContent = url ? 'Photo added.' : 'JPG or PNG, under 1 MB.';
+// The top photo replaces the usual one; the second is extra.
+const campaignPhotoWords = { photo: 'Use my own photo', photo2: 'Add a photo' };
+function setCampaignPhoto(slot, url) {
+  campaignPhotos[slot] = url;
+  document.getElementById(`campaign-${slot}-label`).textContent = url ? 'Change photo' : campaignPhotoWords[slot];
+  document.getElementById(`campaign-${slot}-remove`).classList.toggle('hidden', !url);
+  document.getElementById(`campaign-${slot}-status`).textContent = url ? 'Photo added.' : 'JPG or PNG, under 1 MB.';
+  if (slot === 'photo2') document.getElementById('campaign-photo2-place').classList.toggle('hidden', !url);
   previewCampaign();
 }
-document.getElementById('campaign-photo-remove').addEventListener('click', () => setCampaignPhoto(''));
-document.getElementById('campaign-photo').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  // Some email apps can't show other kinds, and big photos load slowly.
-  if (!['image/jpeg', 'image/png'].includes(file.type)) { campaignPhotoStatus.textContent = 'Use a JPG or PNG photo.'; return; }
-  if (file.size > 1024 * 1024) { campaignPhotoStatus.textContent = 'That photo is over 1 MB. Use a smaller one.'; return; }
-  campaignPhotoStatus.textContent = 'Uploading…';
-  const path = `campaign-${Date.now()}.${file.type === 'image/png' ? 'png' : 'jpg'}`;
-  const { error } = await supabaseClient.storage.from('site-images').upload(path, file);
-  if (error) { campaignPhotoStatus.textContent = `Upload failed: ${error.message}`; return; }
-  setCampaignPhoto(supabaseClient.storage.from('site-images').getPublicUrl(path).data.publicUrl);
+Object.keys(campaignPhotos).forEach((slot) => {
+  const status = document.getElementById(`campaign-${slot}-status`);
+  document.getElementById(`campaign-${slot}-remove`).addEventListener('click', () => setCampaignPhoto(slot, ''));
+  document.getElementById(`campaign-${slot}`).addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    // Some email apps can't show other kinds, and big photos load slowly.
+    if (!['image/jpeg', 'image/png'].includes(file.type)) { status.textContent = 'Use a JPG or PNG photo.'; return; }
+    if (file.size > 1024 * 1024) { status.textContent = 'That photo is over 1 MB. Use a smaller one.'; return; }
+    status.textContent = 'Uploading…';
+    const path = `campaign-${slot}-${Date.now()}.${file.type === 'image/png' ? 'png' : 'jpg'}`;
+    const { error } = await supabaseClient.storage.from('site-images').upload(path, file);
+    if (error) { status.textContent = `Upload failed: ${error.message}`; return; }
+    setCampaignPhoto(slot, supabaseClient.storage.from('site-images').getPublicUrl(path).data.publicUrl);
+  });
 });
+
+// Lists the message's paragraphs by their first words. Starts in the middle,
+// then stays where the owner puts it.
+const campaignPlace = campaignForm.elements.photo2After;
+let campaignPlaceChosen = false;
+function listCampaignParagraphs() {
+  const paragraphs = campaignForm.elements.message.value.split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean);
+  const count = Math.max(paragraphs.length, 1);
+  const place = campaignPlaceChosen ? Math.min(Number(campaignPlace.value), count) : Math.ceil(count / 2);
+  campaignPlace.innerHTML = Array.from({ length: count }, (_, i) => {
+    const words = paragraphs[i] || '';
+    return `<option value="${i + 1}">Paragraph ${i + 1}${words ? `: ${escapeHtml(words.length > 40 ? words.slice(0, 40).trim() + '…' : words)}` : ''}</option>`;
+  }).join('');
+  campaignPlace.value = place;
+}
+campaignPlace.addEventListener('change', () => { campaignPlaceChosen = true; });
+campaignForm.elements.message.addEventListener('input', listCampaignParagraphs);
+listCampaignParagraphs();
 
 async function runCampaign(button, busy, body, done) {
   const label = button.textContent;
@@ -802,7 +825,10 @@ campaignForm.addEventListener('submit', async (e) => {
   const sent = await runCampaign(document.getElementById('campaign-send'), 'Sending, keep this page open…', { action: 'send', ...campaignFields() }, 'Campaign sent. It can take a few minutes to reach everyone.');
   if (sent) {
     campaignForm.reset();
-    setCampaignPhoto('');
+    setCampaignPhoto('photo', '');
+    setCampaignPhoto('photo2', '');
+    campaignPlaceChosen = false;
+    listCampaignParagraphs();
     campaignTestTo.value = '';
     document.getElementById('campaign-preview').hidden = true;
     const empty = document.getElementById('campaign-preview-empty');

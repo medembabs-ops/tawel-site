@@ -41,7 +41,12 @@ function readCampaign(body) {
   if (!campaign.subject || campaign.subject.length > 150) throw new Problem('Write a subject of up to 150 letters.');
   if (!campaign.title || campaign.title.length > 150) throw new Problem('Write a headline of up to 150 letters.');
   if (!campaign.message || campaign.message.length > 10000) throw new Problem('Write a message of up to 10,000 letters.');
-  if (campaign.photo && !campaign.photo.startsWith(PHOTOS)) throw new Problem('Upload the photo again.');
+  if (read('photo2')) {
+    campaign.photo2 = read('photo2');
+    campaign.photo2After = Number(read('photo2After'));
+    if (!Number.isInteger(campaign.photo2After) || campaign.photo2After < 1) throw new Problem('Choose where the second photo goes.');
+  }
+  if ([campaign.photo, campaign.photo2].some((photo) => photo && !photo.startsWith(PHOTOS))) throw new Problem('Upload the photo again.');
   if (campaign.buttonLabel) {
     if (campaign.buttonLabel.length > 40) throw new Problem('Keep the button to 40 letters.');
     if (!URL.canParse(campaign.buttonLink) || new URL(campaign.buttonLink).protocol !== 'https:') throw new Problem('The button link must start with https://');

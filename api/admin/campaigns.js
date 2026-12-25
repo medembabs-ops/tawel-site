@@ -31,6 +31,11 @@ async function resend(path, { method = 'GET', body, form } = {}) {
   throw new Error('resend ' + response.status);
 }
 
+// Email apps trust photos more when they come from the address that sent the
+// email. vercel.json passes /email-photos/ on to where they are stored.
+const ownPhoto = (photo) => (photo && /^campaign-[\w-]+\.(jpg|png)$/.test(photo.slice(PHOTOS.length)) ? `${SITE}/email-photos/${photo.slice(PHOTOS.length)}` : photo);
+const buildEmail = (campaign, unsubscribe) => campaignEmail({ ...campaign, photo: ownPhoto(campaign.photo), photo2: ownPhoto(campaign.photo2) }, unsubscribe);
+
 function readCampaign(body) {
   // Resend fills in {{{...}}} itself, so typed braces must not look like that.
   const read = (key) => String(body?.[key] ?? '').replace(/\{{2,}/g, '{').replace(/\r\n?/g, '\n').trim();
@@ -99,8 +104,29 @@ async function send(campaign) {
   let broadcast = await find();
   if (broadcast && broadcast.status !== 'draft') throw new Problem('This email has already been sent. Change something to send it again.', 409);
   const segmentId = await syncGuests();
-  broadcast ||= await resend('/broadcasts', { method: 'POST', body: { name, segment_id: segmentId, from: CAMPAIGN_FROM, reply_to: REPLY_TO, ...campaignEmail(campaign) } });
+  broadcast ||= await resend('/broadcasts', { method: 'POST', body: { name, segment_id: segmentId, from: CAMPAIGN_FROM, reply_to: REPLY_TO, ...buildEmail(campaign) } });
   await resend(`/broadcasts/${broadcast.id}/send`, { method: 'POST', body: {} });
+}
+
+// Everyone a campaign did or didn't reach. Stops at 2,000 to stay quick.
+async function recipients(id, type) {
+  const emails = [];
+  for (let after = '', pages = 0; pages < 20; pages += 1) {
+    const { data, has_more: more } = await resend(`/broadcasts/${id}/recipients?type=${type}&limit=100${after && `&after=${encodeURIComponent(after)}`}`);
+    emails.push(...data.map(({ email }) => email));
+    if (!more || !data.length) return { emails, more: false };
+    after = data.at(-1).id;
+  }
+  return { emails, more: true };
+}
+
+async function delivery(id) {
+  if (!/^[\w-]+$/.test(id) || !isCampaign(await resend('/broadcasts/' + id))) throw new Problem('That campaign was not found.', 404);
+  const delivered = await recipients(id, 'delivered');
+  const bounced = await recipients(id, 'bounced');
+  // People Resend skipped because an earlier email to them bounced.
+  const suppressed = await recipients(id, 'suppressed');
+  return { delivered: delivered.emails.length, more: delivered.more, failed: [...new Set([...bounced.emails, ...suppressed.emails])] };
 }
 
 async function handle(request) {
@@ -109,17 +135,19 @@ async function handle(request) {
   if (!await signedInUser(request)) return json({ error: 'Log in again first.' }, 401);
 
   if (request.method === 'GET') {
+    const id = new URL(request.url).searchParams.get('id');
+    if (id) return json(await delivery(id));
     const { data } = await resend('/broadcasts?limit=100');
     return json({ campaigns: data.filter((entry) => isCampaign(entry) && entry.status !== 'draft').map(({ id, name, status, sent_at, created_at }) => ({ id, subject: name.slice(0, -15), status, at: sent_at || created_at })) });
   }
 
   const body = await request.json().catch(() => null);
   const campaign = readCampaign(body);
-  if (body.action === 'preview') return json({ html: campaignEmail(campaign, SITE).html });
+  if (body.action === 'preview') return json({ html: buildEmail(campaign, SITE).html });
   if (body.action === 'test') {
     const to = String(body.to ?? '').trim();
     if (!EMAIL.test(to)) throw new Problem('Enter the email address for the test.');
-    const { subject, html, text } = campaignEmail(campaign, SITE);
+    const { subject, html, text } = buildEmail(campaign, SITE);
     await resend('/emails', { method: 'POST', body: { from: CAMPAIGN_FROM, to: [to], reply_to: REPLY_TO, subject: '[Test] ' + subject, html, text } });
     return json({ sent: true });
   }

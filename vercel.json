@@ -3,5 +3,11 @@
   "framework": null,
   "buildCommand": "rm -rf dist && mkdir dist && cp -R *.html assets brand_assets dist/",
   "outputDirectory": "dist",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/email-photos/:file(campaign-[\\w-]+\\.(?:jpg|png))",
+      "destination": "https://swncfkwtfhbiqxfgbaff.supabase.co/storage/v1/object/public/site-images/:file"
+    }
+  ]
 }

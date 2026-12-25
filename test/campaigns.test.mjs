@@ -20,7 +20,7 @@ function setup(t, { restricted = false, guests = [{ id: 1, email: 'Ada@Example.c
   t.after(() => { for (const name of ['SUPABASE_SERVICE_ROLE_KEY', 'RESEND_API_KEY']) { if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name]; } });
   Object.assign(process.env, { SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture', RESEND_API_KEY: 're_fixture' });
   t.mock.method(console, 'error', () => {});
-  const state = { broadcasts: [], segments: [], imports: [], sends: 0, emails: [], failSend: false };
+  const state = { broadcasts: [], segments: [], imports: [], sends: 0, emails: [], failSend: false, recipients: {} };
   t.mock.method(globalThis, 'fetch', async (input, options = {}) => {
     const url = new URL(input);
     const { method = 'GET' } = options;
@@ -43,13 +43,20 @@ function setup(t, { restricted = false, guests = [{ id: 1, email: 'Ada@Example.c
       state.broadcasts.push(broadcast);
       return Response.json({ id: broadcast.id });
     }
+    const one = /^\/broadcasts\/(\w+)$/.exec(url.pathname);
+    if (one) { const found = state.broadcasts.find((entry) => entry.id === one[1]); return found ? Response.json(found) : Response.json({ message: 'Broadcast not found' }, { status: 404 }); }
+    if (url.pathname.endsWith('/recipients')) {
+      const all = state.recipients[url.searchParams.get('type')] || [];
+      const start = Number(url.searchParams.get('after') || 0);
+      return Response.json({ has_more: all.length > start + 100, data: all.slice(start, start + 100).map((email, i) => ({ id: String(start + i + 1), email })) });
+    }
     const id = /^\/broadcasts\/(\w+)\/send$/.exec(url.pathname)[1];
     if (state.failSend) return Response.json({}, { status: 500 });
     state.sends += 1;
     state.broadcasts.find((entry) => entry.id === id).status = 'queued';
     return Response.json({ id });
   });
-  const call = (token, body) => handler.fetch(new Request('https://www.tawelstyle.com/api/admin/campaigns', { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) }));
+  const call = (token, body, query = '') => handler.fetch(new Request('https://www.tawelstyle.com/api/admin/campaigns' + query, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) }));
   return { state, call };
 }
 
@@ -112,4 +119,23 @@ test('a test goes to one address, and a sending-only key is explained', async t 
   const response = await limited.call('owner');
   assert.equal(response.status, 409);
   assert.match((await response.json()).error, /Full access/);
+});
+
+test('counts who a campaign reached and names who it did not', async t => {
+  const { state, call } = setup(t);
+  await call('owner', { action: 'send', ...draft });
+  state.broadcasts.push({ id: 'other', name: 'Someone else', status: 'sent' });
+  state.recipients = { delivered: Array.from({ length: 168 }, (_, i) => `g${i}@example.com`), bounced: ['typo@example.com'], suppressed: ['typo@example.com', 'old@example.com'] };
+  assert.equal((await call('stranger', undefined, '?id=b0')).status, 401);
+  assert.deepEqual(await (await call('owner', undefined, '?id=b0')).json(), { delivered: 168, more: false, failed: ['typo@example.com', 'old@example.com'] });
+  assert.equal((await call('owner', undefined, '?id=other')).status, 404);
+  assert.equal((await call('owner', undefined, '?id=../emails')).status, 404);
+});
+
+test('uploaded photos are served from the shop address', async t => {
+  const { call } = setup(t);
+  const photo = PHOTO.replace('a.jpg', 'campaign-photo-179.jpg');
+  const { html } = await (await call('owner', { action: 'preview', ...draft, photo, photo2: photo.replace('photo', 'photo2'), photo2After: '1' })).json();
+  assert.ok(html.includes('https://www.tawelstyle.com/email-photos/campaign-photo-179.jpg'));
+  assert.ok(!html.includes('supabase.co'));
 });

@@ -687,9 +687,9 @@ const campaignTestTo = document.getElementById('campaign-test-to');
 const campaignPhotos = { photo: '', photo2: '' };
 let campaignPreviewTimer;
 
-async function campaignRequest(body) {
+async function campaignRequest(body, query = '') {
   const { data } = await supabaseClient.auth.getSession();
-  const response = await fetch('/api/admin/campaigns', {
+  const response = await fetch('/api/admin/campaigns' + query, {
     method: body ? 'POST' : 'GET',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` },
     body: body && JSON.stringify(body),
@@ -713,14 +713,31 @@ async function openCampaigns() {
     notice.hidden = true;
     document.getElementById('campaigns-list').innerHTML = campaigns.map((campaign) => `
       <div class="flex items-center justify-between gap-4 px-5 py-4">
-        <span class="min-w-0"><span class="block font-medium truncate">${escapeHtml(campaign.subject)}</span><span class="soft text-[13px]">${shortDate(campaign.at)}</span></span>
+        <span class="min-w-0"><span class="block font-medium truncate">${escapeHtml(campaign.subject)}</span><span class="soft text-[13px]">${shortDate(campaign.at)}</span><span class="soft block text-[13px] break-words" data-delivery="${escapeHtml(campaign.id)}"></span></span>
         <span class="badge ${campaign.status === 'sent' ? 'badge-good' : 'badge-due'}">${campaign.status === 'sent' ? 'Sent' : campaign.status === 'queued' ? 'Sending' : escapeHtml(campaign.status)}</span>
       </div>`).join('');
     empty.textContent = campaigns.length ? '' : 'None yet.';
+    showDelivery(campaigns);
   } catch (error) {
     notice.textContent = error.message;
     notice.hidden = false;
     empty.textContent = 'Could not load.';
+  }
+}
+
+// Counts for the newest five, one at a time so Resend isn't rushed.
+async function showDelivery(campaigns) {
+  for (const { id } of campaigns.filter(({ status }) => status === 'sent' || status === 'queued').slice(0, 5)) {
+    const line = document.querySelector(`[data-delivery="${CSS.escape(id)}"]`);
+    if (!line) return;
+    line.textContent = 'Checking delivery…';
+    try {
+      const { delivered, more, failed } = await campaignRequest(null, '?id=' + encodeURIComponent(id));
+      const names = failed.slice(0, 10).join(', ') + (failed.length > 10 ? ` and ${failed.length - 10} more` : '');
+      line.textContent = `${delivered.toLocaleString('en-US')}${more ? '+' : ''} delivered` + (failed.length ? `, ${failed.length} not delivered: ${names}` : '');
+    } catch {
+      line.textContent = 'Could not load delivery numbers.';
+    }
   }
 }
 

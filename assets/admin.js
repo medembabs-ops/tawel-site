@@ -924,6 +924,27 @@ async function loadContentPanel() {
     </fieldset>`).join('');
 }
 
+// Camera originals run past 20 MB. Bigger photos are saved at 2400px wide,
+// keeping any see-through background. If that fails, the original is used.
+async function lighterPhoto(file) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size < 1024 * 1024) return file;
+  try {
+    const image = await createImageBitmap(file);
+    const scale = Math.min(1, 2400 / image.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    image.close();
+    const photo = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9));
+    return photo && photo.size < file.size ? photo : file;
+  } catch {
+    return file;
+  }
+}
+
 async function handleSiteImageUpload(e) {
   if (e.target.getAttribute('data-role') !== 'image-upload') return;
   const card = e.target.closest('[data-image-key]');
@@ -936,7 +957,7 @@ async function handleSiteImageUpload(e) {
   uploadStatus.textContent = 'Uploading…';
 
   const path = `${Date.now()}-${slugify(file.name)}`;
-  const { error: uploadError } = await supabaseClient.storage.from('site-images').upload(path, file);
+  const { error: uploadError } = await supabaseClient.storage.from('site-images').upload(path, await lighterPhoto(file));
   if (uploadError) {
     uploadStatus.textContent = `Upload failed: ${uploadError.message}`;
     return;
@@ -1028,7 +1049,7 @@ productsList.addEventListener('change', async (e) => {
   uploadStatus.textContent = 'Uploading…';
 
   const path = `${Date.now()}-${slugify(file.name)}`;
-  const { error: uploadError } = await supabaseClient.storage.from('product-images').upload(path, file);
+  const { error: uploadError } = await supabaseClient.storage.from('product-images').upload(path, await lighterPhoto(file));
   if (uploadError) {
     uploadStatus.textContent = `Upload failed: ${uploadError.message}`;
     return;
@@ -1137,7 +1158,7 @@ vaultImagesList.addEventListener('change', async (e) => {
   uploadStatus.textContent = 'Uploading…';
 
   const path = `${Date.now()}-${slugify(file.name)}`;
-  const { error: uploadError } = await supabaseClient.storage.from('site-images').upload(path, file);
+  const { error: uploadError } = await supabaseClient.storage.from('site-images').upload(path, await lighterPhoto(file));
   if (uploadError) {
     uploadStatus.textContent = `Upload failed: ${uploadError.message}`;
     return;
@@ -1196,7 +1217,7 @@ lockPhotosList.addEventListener('change', async (e) => {
   uploadStatus.textContent = 'Uploading…';
 
   const path = `${Date.now()}-${slugify(file.name)}`;
-  const { error: uploadError } = await supabaseClient.storage.from('site-images').upload(path, file);
+  const { error: uploadError } = await supabaseClient.storage.from('site-images').upload(path, await lighterPhoto(file));
   if (uploadError) {
     uploadStatus.textContent = `Upload failed: ${uploadError.message}`;
     return;

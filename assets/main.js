@@ -75,9 +75,9 @@ function esc(value) {
 }
 
 // ---------------------------------------------------------------- Pictures
-// Photos uploaded through the admin panel are 10 MB+ originals. Supabase can
-// resize them on request, so each one is offered to the browser at several
-// widths. Photos that ship with the site have pre-built .webp versions. If a
+// Photos uploaded through the admin panel can be 10 MB+ originals. Vercel
+// resizes them on request (the widths and quality here must be listed under
+// "images" in vercel.json), so each one is offered at several widths. Photos that ship with the site have pre-built .webp versions. If a
 // resized version ever fails to load, the original is used instead.
 const STORAGE_PUBLIC = '/storage/v1/object/public/';
 // Photos moved out of the first Supabase project: name-w640, -w1200 and full width.
@@ -86,8 +86,7 @@ const LOCAL_PHOTO = /^(assets\/img\/(?:products|lifestyle|lock\/model)[^?]*)\.(?
 
 function srcsetFor(src) {
   if (src.includes(STORAGE_PUBLIC)) {
-    const base = src.replace(STORAGE_PUBLIC, '/storage/v1/render/image/public/');
-    return [480, 800, 1200, 1800, 2400].map((w) => `${base}?width=${w}&quality=78&resize=contain ${w}w`).join(', ');
+    return [480, 800, 1200, 1800, 2400].map((w) => `/_vercel/image?url=${encodeURIComponent(src)}&w=${w}&q=78 ${w}w`).join(', ');
   }
   if (src === 'brand_assets/wordmark-bordeaux.png') {
     return 'brand_assets/wordmark-bordeaux-640.webp 640w, brand_assets/wordmark-bordeaux-1600.webp 1600w';

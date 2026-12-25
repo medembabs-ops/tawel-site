@@ -15,6 +15,7 @@
   --rule: #DDD5D2;
 
   --gutter: clamp(20px, 3.2vw, 56px);
+  --shelf: 10vw;
   --section: clamp(88px, 12vw, 184px);
   --header-h: 64px;
   --mark-w: 176px;
@@ -352,14 +353,17 @@ dialog.sheet[open] { transform: none; }
 
 /* ---------- Pieces ---------- */
 .pieces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 2px; }
-@media (min-width: 900px) { .pieces { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 64px; } }
+/* On a laptop the photos sit in from the edges, so a whole piece fits on screen. */
+@media (min-width: 900px) {
+  .pieces { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 64px 2vw; padding-inline: var(--shelf); }
+  #related-title { padding-inline: var(--shelf); }
+}
 .piece { display: block; }
 .piece .pic { aspect-ratio: 4 / 5; }
 .piece-info { display: grid; grid-template-columns: 1fr auto; gap: 0 16px; padding: 14px clamp(12px, 1.4vw, 24px) 0; font-size: 14px; line-height: 1.5; }
 .piece:nth-child(odd) .piece-info { padding-left: var(--gutter); }
 @media (min-width: 900px) {
-  .piece:nth-child(n) .piece-info { padding-left: clamp(12px, 1.4vw, 24px); }
-  .piece:nth-child(3n + 1) .piece-info { padding-left: var(--gutter); }
+  .piece:nth-child(n) .piece-info { padding-inline: 0; }
 }
 .piece-name { justify-self: start; position: relative; }
 .piece-name::after { content: ''; position: absolute; inset: auto 0 1px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform 0.45s var(--ease-out); }
@@ -450,6 +454,7 @@ dialog.sheet[open] { transform: none; }
 
 /* ---------- Shop ---------- */
 .shop-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 28px 48px; padding: clamp(48px, 7vw, 112px) var(--gutter) clamp(28px, 3vw, 44px); }
+@media (min-width: 900px) { .shop-head { padding-inline: var(--shelf); } }
 .filters { display: flex; flex-wrap: wrap; gap: 0 28px; }
 .filters a { padding: 10px 0; color: var(--ink-soft); position: relative; }
 .filters a::after { content: ''; position: absolute; inset: auto 0 6px; height: 1px; background: var(--bordeaux); transform: scaleX(0); transform-origin: left; transition: transform 0.45s var(--ease-out); }

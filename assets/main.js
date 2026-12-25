@@ -144,7 +144,7 @@ function pieceMarkup(product) {
   const sizes = isSoldOut(product) ? '' : `<span class="piece-sizes caps" aria-hidden="true">${product.sizes.map((size) => `<span>${esc(size)}</span>`).join('')}</span>`;
   return `
     <a href="product.html?id=${encodeURIComponent(product.id)}" class="piece">
-      ${productPicture(product, '(min-width: 900px) 34vw, 50vw', undefined, sizes)}
+      ${productPicture(product, '(min-width: 900px) 26vw, 50vw', undefined, sizes)}
       <div class="piece-info">
         <span class="piece-name">${esc(piece)}</span>
         <span class="piece-price">${formatPrice(product.price)}</span>

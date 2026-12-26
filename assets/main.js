@@ -496,6 +496,56 @@ function shatter(stage, layer) {
   return shards;
 }
 
+// Splits a line of text into letters that can move on their own, without
+// breaking words across lines. Call restore() to put the plain text back.
+function splitLetters(el) {
+  const original = [...el.childNodes];
+  const label = el.textContent.trim().replace(/\s+/g, ' ');
+  const lefts = [];
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  while (walker.nextNode()) {
+    let at = 0;
+    for (const char of walker.currentNode.data) {
+      range.setStart(walker.currentNode, at);
+      range.setEnd(walker.currentNode, at += char.length);
+      if (char.trim()) lefts.push(range.getBoundingClientRect().left);
+    }
+  }
+
+  const letters = [];
+  const line = document.createElement('span');
+  line.setAttribute('aria-hidden', 'true');
+  label.split(' ').forEach((text, i) => {
+    if (i) line.append(' ');
+    const word = document.createElement('span');
+    word.style.cssText = 'display:inline-block;white-space:nowrap';
+    for (const char of text) {
+      const letter = document.createElement('span');
+      letter.style.cssText = 'display:inline-block;position:relative';
+      letter.textContent = char;
+      word.append(letter);
+      letters.push(letter);
+    }
+    line.append(word);
+  });
+  el.setAttribute('aria-label', label);
+  el.replaceChildren(line);
+
+  // Letters on their own lose their kerning. Nudge each to where it was, so
+  // nothing shifts when the plain text comes back.
+  const nudges = letters.map((letter, i) => lefts[i] - letter.getBoundingClientRect().left);
+  letters.forEach((letter, i) => { if (Math.abs(nudges[i]) < 6) letter.style.left = `${nudges[i]}px`; });
+
+  return {
+    letters,
+    restore() {
+      el.replaceChildren(...original);
+      el.removeAttribute('aria-label');
+    },
+  };
+}
+
 async function openSite() {
   const loader = document.getElementById('loader');
   const root = document.documentElement;
@@ -531,6 +581,23 @@ async function openSite() {
     { translate: ['0 -72px', '0 0'], rotate: [`${i % 2 ? 2.5 : -2.5}deg`, '0deg'], opacity: [0, 1] },
     { duration: 700, delay: start + i * 70, fill: 'backwards' },
   )));
+
+  // Drops in and bounces twice, each time lower.
+  const down = 'cubic-bezier(0.5, 0, 0.9, 0.6)';
+  const up = 'cubic-bezier(0.1, 0.4, 0.5, 1)';
+  const bounce = (el, i, { height, delay, duration = 950 }) => play(
+    el,
+    [
+      { translate: `0 ${-height}px`, rotate: `${i % 2 ? 14 : -14}deg`, opacity: 0, easing: down },
+      { opacity: 1, offset: 0.2 },
+      { translate: '0 0', rotate: '0deg', offset: 0.42, easing: up },
+      { translate: `0 ${-height * 0.2}px`, offset: 0.6, easing: down },
+      { translate: '0 0', offset: 0.78, easing: up },
+      { translate: `0 ${-height * 0.05}px`, offset: 0.88, easing: down },
+      { translate: '0 0', rotate: '0deg', opacity: 1 },
+    ],
+    { duration, delay, easing: 'linear', fill: 'backwards' },
+  );
 
   const mark = loader.querySelector('.loader-mark');
   const nib = loader.querySelector('.nib');
@@ -570,7 +637,32 @@ async function openSite() {
         { duration: 1350, delay: 120, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
       )]);
       loader.remove();
-      await fall([...document.querySelectorAll('.site-header .hbtn, .hero-foot > *')].filter((el) => el.offsetParent));
+      // Then the words drop in a letter at a time: the headline, and the link
+      // close behind it with its underline drawn last.
+      const title = document.querySelector('.hero-foot h1');
+      const link = document.querySelector('.hero-foot .link');
+      const headline = splitLetters(title);
+      const action = splitLetters(link);
+      const linkAt = 420;
+      // On a phone the link sits under the headline: a short drop keeps its
+      // letters from falling through the words above.
+      const stacked = link.getBoundingClientRect().top >= title.getBoundingClientRect().bottom;
+      try {
+        await Promise.all([
+          ...[...document.querySelectorAll('.site-header .hbtn')].filter((el) => el.offsetParent)
+            .map((el, i) => bounce(el, i, { height: 60, delay: i * 90 })),
+          ...headline.letters.map((el, i) => bounce(el, i, { height: 90, delay: 120 + i * 48 })),
+          ...action.letters.map((el, i) => bounce(el, i, { height: stacked ? 20 : 56, delay: linkAt + i * 36 })),
+          play(
+            link,
+            { transform: ['scaleX(0)', 'none'], transformOrigin: ['left', 'left'] },
+            { duration: 700, delay: linkAt + action.letters.length * 36 + 250, pseudoElement: '::after', fill: 'backwards' },
+          ),
+        ]);
+      } finally {
+        headline.restore();
+        action.restore();
+      }
     } else {
       // Elsewhere the maroon drops away and the page's own pieces fall in.
       const inView = (el) => {

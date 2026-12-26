@@ -133,13 +133,13 @@ function renderAreaChart(container, data) {
   container.innerHTML = `
     <svg viewBox="0 0 ${width} ${chartHeight + 28}" class="w-full h-auto">
       <defs>
-        <linearGradient id="analytics-area-fill" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="fill-${container.id}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#63010F" stop-opacity="0.3" />
           <stop offset="100%" stop-color="#63010F" stop-opacity="0" />
         </linearGradient>
       </defs>
       <line x1="0" y1="${chartHeight}" x2="${width}" y2="${chartHeight}" stroke="#CAAAAA" stroke-width="1" />
-      <path d="${areaPath}" fill="url(#analytics-area-fill)" />
+      <path d="${areaPath}" fill="url(#fill-${container.id})" />
       <path d="${linePath}" fill="none" stroke="#63010F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
       ${dots}
       ${labels}
@@ -197,7 +197,9 @@ function renderOverview() {
   const revenue = (rows) => rows.filter((order) => order.currency === 'NGN').reduce((sum, order) => sum + Number(order.amount), 0);
   const toShip = real.filter(needsShipping);
 
+  const week = visitors ? visitorSum(7) : null;
   analyticsStats.innerHTML = [
+    statTileHtml('Visitors today', visitors ? visitorSum(1).toLocaleString('en-US') : '–', visitors ? `${week.toLocaleString('en-US')} in the last 7 days` : 'See the Visitors page'),
     statTileHtml('Revenue', formatCurrency(revenue(paid)), `${formatCurrency(revenue(recent(paid)))} in the last 7 days`),
     statTileHtml('Paid orders', paid.length, `${recent(paid).length} in the last 7 days`),
     statTileHtml('To ship', toShip.length, toShip.length ? 'Paid and waiting' : 'All caught up'),
@@ -393,6 +395,74 @@ async function loadNewsletterSignups() {
   renderOverview();
 }
 
+// ---------- Visitors
+let visitors = null;
+const visitorsStatusEl = document.getElementById('visitors-status');
+const visitorSum = (days, key = 'visitors') => visitors.days.slice(-days).reduce((sum, day) => sum + day[key], 0);
+const PAGE_NAMES = { '/': 'Home', '/shop': 'Shop', '/product': 'A product', '/vault': 'The Vault', '/about': 'The House', '/contact': 'Contact', '/cart': 'Bag', '/checkout': 'Checkout', '/order-confirmation': 'Order confirmation' };
+
+function pageName(path) {
+  const clean = path.replace(/\.html$/, '').replace(/^\/index$/, '/');
+  const id = /^\/product\/(.+)$/.exec(clean)?.[1];
+  if (!id) return PAGE_NAMES[clean] || path;
+  const product = products.find((entry) => encodeURIComponent(entry.id) === id || String(entry.id) === id);
+  return product ? product.name : 'A removed product';
+}
+
+function countryName(code) {
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code); } catch { return code || 'Unknown'; }
+}
+
+const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+const sourceName = (host) => (!host ? 'Direct or unknown' : host === 'Others' ? 'Other sites' : host.replace(/^(www|m|l|lm)\./, ''));
+
+function visitorListHtml(title, rows, name) {
+  const most = Math.max(1, ...rows.map((row) => row.visitors));
+  return `
+    <div class="card p-6">
+      <h2 class="text-[18px] mb-4">${title}</h2>
+      <ul class="grid gap-3">${rows.map((row) => `
+        <li>
+          <div class="flex justify-between gap-4"><span class="truncate">${escapeHtml(name(row.name))}</span><span class="nums font-medium flex-none">${Number(row.visitors).toLocaleString('en-US')}</span></div>
+          <div class="h-1 mt-1.5 rounded bg-ivory"><div class="h-1 rounded bg-bordeaux" style="width:${(row.visitors / most) * 100}%"></div></div>
+        </li>`).join('') || '<li class="soft">Nothing yet.</li>'}
+      </ul>
+    </div>`;
+}
+
+function renderVisitors() {
+  if (!visitors) return;
+  document.getElementById('visitors-body').hidden = false;
+  const number = (days, key) => visitorSum(days, key).toLocaleString('en-US');
+  document.getElementById('visitors-stats').innerHTML = [
+    statTileHtml('Today', number(1), `${number(1, 'views')} pages opened`),
+    statTileHtml('Last 7 days', number(7), `${number(7, 'views')} pages opened`),
+    statTileHtml('Last 30 days', number(30), `${number(30, 'views')} pages opened`),
+    statTileHtml('Pages each', (visitorSum(30, 'views') / (visitorSum(30) || 1)).toFixed(1), 'Average per visitor'),
+  ].join('');
+  renderAreaChart(document.getElementById('visitors-chart'), visitors.days.slice(-14).map((day) => ({ label: String(Number(day.date.slice(8))), value: day.visitors })));
+  document.getElementById('visitors-lists').innerHTML = [
+    visitorListHtml('Most visited pages', visitors.pages, (path) => (path === 'Others' ? 'Other pages' : pageName(path))),
+    visitorListHtml('Where they came from', visitors.sources, sourceName),
+    visitorListHtml('Countries', visitors.countries, (code) => (code === 'Others' ? 'Other countries' : countryName(code))),
+    visitorListHtml('Phone or laptop', visitors.devices, (device) => (device === 'desktop' ? 'Laptop or desktop' : device === 'mobile' ? 'Phone' : capital(device || 'unknown'))),
+  ].join('');
+}
+
+async function loadVisitors() {
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  const response = await fetch('/api/admin/visitors', { headers: { Authorization: 'Bearer ' + session?.access_token } }).catch(() => null);
+  const result = await response?.json().catch(() => null);
+  if (!response?.ok || !result?.days) {
+    visitorsStatusEl.textContent = result?.error || 'Could not load visitor numbers. Please try again.';
+    return;
+  }
+  visitorsStatusEl.textContent = '';
+  visitors = result;
+  renderVisitors();
+  renderOverview();
+}
+
 // One panel at a time, named in the address so Back and bookmarks work.
 function openPanel() {
   const key = location.hash.slice(1);
@@ -406,6 +476,7 @@ function openPanel() {
   toggleMenu(false);
   window.scrollTo(0, 0);
   if (current.dataset.panel === 'overview') renderOverview();
+  if (current.dataset.panel === 'visitors') { renderVisitors(); loadVisitors(); }
   if (current.dataset.panel === 'logins') loadLogins().catch((error) => sayLogins(error.message, true));
   if (current.dataset.panel === 'password') showPasswordAccount();
   if (current.dataset.panel === 'campaigns') openCampaigns();
@@ -416,7 +487,7 @@ function toggleMenu(open) {
   document.getElementById('menu-toggle').setAttribute('aria-expanded', String(open));
 }
 document.getElementById('menu-toggle').addEventListener('click', () => toggleMenu(!document.getElementById('side').classList.contains('is-open')));
-window.addEventListener('resize', () => { if (ordersChartEl.clientWidth) renderOverview(); });
+window.addEventListener('resize', () => { if (ordersChartEl.clientWidth) renderOverview(); if (document.getElementById('visitors-chart').clientWidth) renderVisitors(); });
 window.addEventListener('hashchange', () => { if (!adminView.classList.contains('hidden')) openPanel(); });
 
 // Messages clear themselves; problems stay long enough to read.
@@ -1316,7 +1387,7 @@ lockToggleBtn.addEventListener('click', async () => {
   await loadLockStatus();
 });
 
-const loadEverything = () => Promise.all([loadDiscounts(), loadProductsPanel(), loadContentPanel(), loadLockStatus(), loadOrdersList(), loadNewsletterSignups(), loadVaultImages(), loadLockPhotosPanel(), loadLockPhotosAlternateToggle()]);
+const loadEverything = () => Promise.all([loadDiscounts(), loadProductsPanel(), loadContentPanel(), loadLockStatus(), loadOrdersList(), loadNewsletterSignups(), loadVaultImages(), loadLockPhotosPanel(), loadLockPhotosAlternateToggle(), loadVisitors()]);
 
 loginForm.addEventListener('submit', async (e) => {
   e.preventDefault();

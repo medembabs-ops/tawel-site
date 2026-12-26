@@ -698,10 +698,31 @@ async function openSite() {
   }
 }
 
+// ---------------------------------------------------------------- Visitors
+// Counts visits with Vercel Web Analytics (no cookies, no names). Anyone logged
+// in to the admin in this browser is left out. The rest of the address is
+// dropped so order references are never sent; a product keeps its id.
+async function countVisit() {
+  if (!/(^|\.)tawelstyle\.com$/.test(location.hostname)) return;
+  const { data } = supabaseClient ? await supabaseClient.auth.getSession() : {};
+  if (data?.session) return;
+  window.va = window.va || function va() { (window.vaq = window.vaq || []).push(arguments); };
+  window.va('beforeSend', (event) => {
+    const url = new URL(event.url);
+    const id = /^\/product(\.html)?$/.test(url.pathname) && url.searchParams.get('id');
+    return { ...event, url: url.origin + (id ? `/product/${encodeURIComponent(id)}` : url.pathname) };
+  });
+  const script = document.createElement('script');
+  script.defer = true;
+  script.src = '/_vercel/insights/script.js';
+  document.head.append(script);
+}
+
 // -------------------------------------------------------------------- Boot
 // Every storefront page runs through here: draw the chrome, stop at the lock
 // screen if the owner has locked the site, otherwise let the page render.
 async function bootPage(render, { evenIfLocked = false } = {}) {
+  countVisit().catch(() => {});
   renderFooter();
   renderHeader();
   try {

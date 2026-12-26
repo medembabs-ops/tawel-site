@@ -62,6 +62,7 @@
     </div>
     <nav id="side-nav" class="side-nav" aria-label="Admin">
       <a href="#overview" data-nav="overview">Overview</a>
+      <a href="#visitors" data-nav="visitors">Visitors</a>
       <a href="#orders" data-nav="orders">Orders<span id="to-ship-count" class="side-count"></span></a>
       <a href="#products" data-nav="products">Products</a>
       <a href="#delivery" data-nav="delivery">Delivery</a>
@@ -99,7 +100,7 @@
         </div>
 
       </div>
-      <div id="analytics-stats" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4"></div>
+      <div id="analytics-stats" class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-4 max-lg:[&>:first-child]:col-span-2"></div>
       <div class="grid lg:grid-cols-[3fr_2fr] gap-4">
         <div class="card p-6">
           <h2 class="text-[18px] mb-6">Paid orders, last 14 days</h2>
@@ -111,6 +112,22 @@
         </div>
       </div>
       <p id="analytics-status" class="text-bordeaux mt-4" role="status"></p>
+    </section>
+
+    <section class="panel" data-panel="visitors" aria-label="Visitors" hidden>
+      <div class="mb-6">
+        <h1 class="text-[28px] leading-tight">Visitors</h1>
+        <p class="soft mt-1 max-w-xl">People who open the site, over the last 30 days. Someone who comes back on another day counts again. Browsers logged in to this admin are not counted.</p>
+      </div>
+      <p id="visitors-status" class="soft mb-4 empty:hidden" role="status">Loading…</p>
+      <div id="visitors-body" hidden>
+        <div id="visitors-stats" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4"></div>
+        <div class="card p-6 mb-4">
+          <h2 class="text-[18px] mb-6">Visitors, last 14 days</h2>
+          <div id="visitors-chart"></div>
+        </div>
+        <div id="visitors-lists" class="grid lg:grid-cols-2 gap-4"></div>
+      </div>
     </section>
 
     <section class="panel" data-panel="orders" aria-label="Orders" hidden>

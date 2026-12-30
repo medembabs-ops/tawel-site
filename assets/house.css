@@ -163,10 +163,7 @@ body {
 }
 
 /* ---------- Loader and opening ----------
-   Opening the site: the signature is written on maroon, the star as its nib,
-   then the page falls into place (openSite() in assets/main.js). Moving
-   between pages, it's a quiet mark on white that only shows if the next page
-   is slow. */
+   A quiet signature on white that only shows if a page is slow. */
 #loader { position: fixed; inset: 0; z-index: 100; visibility: visible; overflow: hidden; opacity: 0; animation: loader-late 0.3s ease 0.4s forwards; }
 @keyframes loader-late { to { opacity: 1; } }
 .loader-field { position: absolute; inset: 0; background: var(--white); }
@@ -177,14 +174,29 @@ body {
 .nib img { position: absolute; left: -22px; top: calc(50% - 22px); width: 44px; height: 44px; max-width: none; animation: nib-turn 2.6s linear infinite; }
 @keyframes nib-turn { to { transform: rotate(360deg); } }
 
-.intro { overflow: hidden; }
-.intro #loader { opacity: 1; animation: none; }
-.intro .loader-field { background: var(--bordeaux); }
-.intro .loader-mark { width: min(74vw, 620px); }
-.intro .loader-mark .wordmark { filter: brightness(0) invert(1); animation-delay: 0.1s; }
-.intro .nib { animation-delay: 0.1s; }
-.shard { position: absolute; overflow: hidden; will-change: transform; }
+/* ---------- Ordering ---------- */
+.btn-light { background: var(--white); border-color: var(--white); color: var(--bordeaux); }
+@media (hover: hover) { .btn-light:hover { color: var(--white); } }
 
+.home-shop { padding-top: clamp(28px, 4vw, 56px); scroll-margin-top: var(--header-h); }
+.home-shop-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; padding: 0 var(--gutter) 20px; }
+@media (min-width: 900px) { .home-shop-head { padding-inline: var(--shelf); } }
+
+.preorder-note { margin-top: 12px; padding: 12px 16px; border: 1px solid var(--ink); font-size: 14px; line-height: 1.5; }
+.preorder-note strong, .preorder-terms strong { font-weight: 500; }
+.preorder-tag { display: inline-block; margin-top: 6px; padding: 3px 8px; background: var(--bordeaux); color: var(--white); font-size: 11px; }
+.preorder-terms { margin-bottom: 14px; font-size: 14px; line-height: 1.5; }
+.preorder-terms > p:not(.tick-error) { padding-inline: 16px; border-inline: 1px solid var(--ink); }
+.preorder-terms > p:first-child { padding-top: 12px; border-top: 1px solid var(--ink); }
+.preorder-terms > p:nth-child(2) { padding-bottom: 12px; border-bottom: 1px solid var(--ink); }
+.tick { display: flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 500; }
+.tick input { width: 22px; height: 22px; flex: none; accent-color: var(--bordeaux); }
+.tick-error { color: var(--bordeaux); }
+.tick-error:empty { display: none; }
+
+.quick-body { padding: 20px 24px max(24px, env(safe-area-inset-bottom)); overflow-y: auto; }
+.quick-piece { display: grid; grid-template-columns: 96px 1fr; gap: 18px; margin-bottom: 20px; }
+.quick-piece .pic { aspect-ratio: 4 / 5; }
 /* ---------- Header ---------- */
 .site-header {
   position: fixed;
@@ -342,6 +354,12 @@ dialog.sheet[open] { transform: none; }
 .bag-line:last-child { border-bottom: 0; }
 .bag-line .pic { aspect-ratio: 4 / 5; }
 
+/* On a phone it rises from the bottom, under the thumb. */
+@media (max-width: 599px) {
+  .sheet-quick { inset: auto 0 0; width: 100%; height: auto; max-height: 92dvh; transform: translateY(101%); }
+  @starting-style { .sheet-quick[open] { transform: translateY(101%); } }
+}
+
 /* ---------- Quantity ---------- */
 .qty { display: inline-flex; align-items: center; border: 1px solid var(--rule); }
 .qty button { width: 44px; height: 44px; font-size: 17px; font-family: var(--label); font-weight: 300; }
@@ -358,33 +376,25 @@ dialog.sheet[open] { transform: none; }
   .pieces { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 64px 2vw; padding-inline: var(--shelf); }
   #related-title { padding-inline: var(--shelf); }
 }
-.piece { display: block; }
+.piece { display: flex; flex-direction: column; }
+.piece > a { flex: 1; }
+.piece-buy { min-height: 48px; margin: 14px clamp(12px, 1.4vw, 24px) 0; padding: 0 12px; }
+@media (min-width: 900px) { .piece-buy { margin-inline: 0; } }
 .piece .pic { aspect-ratio: 4 / 5; }
 .piece-info { display: grid; grid-template-columns: 1fr auto; gap: 0 16px; padding: 14px clamp(12px, 1.4vw, 24px) 0; font-size: 14px; line-height: 1.5; }
-.piece:nth-child(odd) .piece-info { padding-left: var(--gutter); }
+@media (max-width: 899px) {
+  .piece:nth-child(odd) .piece-info { padding-left: var(--gutter); }
+  .piece:nth-child(odd) .piece-buy { margin-left: var(--gutter); }
+  .piece:nth-child(even) .piece-buy { margin-right: var(--gutter); }
+}
 @media (min-width: 900px) {
   .piece:nth-child(n) .piece-info { padding-inline: 0; }
 }
 .piece-name { justify-self: start; position: relative; }
 .piece-name::after { content: ''; position: absolute; inset: auto 0 1px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform 0.45s var(--ease-out); }
-.piece-sizes {
-  position: absolute;
-  inset: auto 0 0;
-  display: none;
-  justify-content: center;
-  gap: 1.9em;
-  padding: 15px 12px;
-  background: var(--white);
-  color: var(--ink);
-  transform: translateY(101%);
-  transition: transform 0.4s var(--ease-out);
-}
 @media (hover: hover) and (pointer: fine) {
-  .piece-sizes { display: flex; }
-  .piece:hover .piece-sizes { transform: none; }
-  .piece:hover .piece-name::after { transform: none; transform-origin: left; }
+  .piece a:hover .piece-name::after { transform: none; transform-origin: left; }
 }
-.piece:focus-visible .piece-sizes { transform: none; }
 .piece-price { font-variant-numeric: tabular-nums; }
 .piece-tone { color: var(--ink-soft); }
 @media (max-width: 599px) {
@@ -396,8 +406,11 @@ dialog.sheet[open] { transform: none; }
 @media (max-width: 899px) { #related-grid .piece:nth-child(3) { display: none; } }
 
 /* ---------- Home ---------- */
-.hero { position: relative; height: 100svh; min-height: 560px; overflow: hidden; background: #2c3a24; color: var(--white); }
+.hero { position: relative; height: 66svh; min-height: 440px; overflow: hidden; background: #2c3a24; color: var(--white); }
+@media (min-width: 900px) { .hero { height: 74svh; min-height: 520px; } }
 .hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 48% 34%; }
+/* Keeps the faces clear of the signature. */
+@media (min-width: 900px) { .hero > img { object-position: 48% 3%; } }
 .hero::after {
   content: '';
   position: absolute;
@@ -464,8 +477,8 @@ dialog.sheet[open] { transform: none; }
 
 /* ---------- Product ---------- */
 .pdp { display: grid; }
-.pdp-media { aspect-ratio: 4 / 5; }
-.pdp-info { padding: 36px var(--gutter) 72px; }
+.pdp-media { height: min(46svh, 125vw); min-height: 280px; }
+.pdp-info { padding: 22px var(--gutter) 72px; }
 @media (min-width: 900px) {
   .pdp { grid-template-columns: 58fr 42fr; align-items: start; }
   .pdp-media { position: sticky; top: var(--header-h); aspect-ratio: auto; height: calc(100svh - var(--header-h)); min-height: 560px; }
@@ -482,7 +495,7 @@ dialog.sheet[open] { transform: none; }
   .pdp-media:hover > img { transform: scale(1.55); }
 }
 .tones a:active { opacity: 0.7; }
-.sizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--rule); border-width: 1px 0 0 1px; }
+.sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 0; border: 1px solid var(--rule); border-width: 1px 0 0 1px; }
 .sizes label { position: relative; display: block; }
 .sizes input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
 .sizes span { display: flex; align-items: center; justify-content: center; height: 52px; border: 1px solid var(--rule); border-width: 0 1px 1px 0; }
@@ -622,7 +635,7 @@ dialog.sheet[open] { transform: none; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     /* The hero lags behind the page, so the white sheet slides over it. */
-    .hero > img { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 100svh; }
+    .hero > img { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 74svh; }
     @keyframes drift { to { translate: 0 16%; } }
 
     /* The manifesto and the house story ink in word by word at reading pace. */

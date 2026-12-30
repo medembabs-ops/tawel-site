@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "css": "npx --yes tailwindcss@3 -c tailwind.config.cjs --minify -o assets/tailwind.css"
   },
   "keywords": [],
   "author": "",

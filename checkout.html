@@ -11,10 +11,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Inter:wght@400;500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'" />
-<script defer src="https://cdn.tailwindcss.com"></script>
-<script defer src="assets/tailwind-config.js"></script>
+<script src="assets/supabase-config.js" data-early></script>
 <link rel="preload" as="image" href="brand_assets/wordmark-bordeaux-1600.webp" />
 <link rel="stylesheet" href="assets/house.css" />
+<link rel="stylesheet" href="assets/tailwind.css" />
 </head>
 <body>
 
@@ -48,6 +48,7 @@
         </div>
         <p id="delivery-note" class="soft text-[14px] !-mt-3">We deliver within Nigeria.</p>
         <div>
+          <div id="preorder-terms"></div>
           <button type="submit" class="btn caps w-full mt-2">Place order</button>
           <p id="checkout-error" role="alert" class="hidden text-[14px] text-bordeaux mt-4"></p>
           <p class="soft text-[14px] mt-4">Card declined? Choose bank transfer on the payment page instead.</p>
@@ -85,6 +86,7 @@
   bootPage(async () => {
     await loadProducts();
 
+    document.getElementById('preorder-terms').innerHTML = preorderTermsMarkup();
     let lines;
     let expectedTotal;
     let discount = null;
@@ -187,6 +189,7 @@
             items,
             expected_total: expectedTotal,
             discount_code: discount?.code,
+            preorder_weeks: preorder()?.weeks,
           }),
         });
         const payment = await response.json().catch(() => null);

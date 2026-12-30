@@ -191,6 +191,11 @@ async function initialize(request, env) {
     throw new CheckoutError(400, 'Please enter a valid phone number.');
   }
   if (body.shipping_address.landmark) address.landmark = field(body.shipping_address.landmark, 250);
+  // What the customer was told and ticked before paying, kept with the order.
+  const weeks = body.preorder_weeks;
+  if (weeks !== undefined && !(Number.isFinite(weeks) && weeks > 0 && weeks <= 52)) {
+    throw new CheckoutError(400, 'The preorder time is invalid. Please refresh checkout.');
+  }
   const [{ items, total: goods }, fee, discount] = await Promise.all([
     priceCart(env, body.items),
     deliveryFee(env, address.state),
@@ -211,7 +216,7 @@ async function initialize(request, env) {
       reference,
       customer_name: name,
       customer_email: email,
-      shipping_address: { ...address, delivery_fee: fee / 100 },
+      shipping_address: { ...address, delivery_fee: fee / 100, ...(weeks && { preorder_weeks: weeks }) },
       items,
       amount: total / 100,
       currency: CURRENCY,

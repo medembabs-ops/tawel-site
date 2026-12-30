@@ -52,6 +52,9 @@ function humanizeKey(key) {
 const KNOWN_TEXT_DEFAULTS = {
   'vault.heading': 'For the beautiful life',
   'vault.subheading': 'An ongoing archive, added to as it happens.',
+  // "0" weeks turns preorders off (see preorder() in main.js).
+  'preorder.weeks': '3',
+  'preorder.reason': 'festive season production breaks',
 };
 
 // Read now: the Supabase client clears a reset link's details from the address.
@@ -980,7 +983,7 @@ async function loadContentPanel() {
     .join('');
   siteImagesList.innerHTML = imageRows.map(siteImageCardHtml).join('');
 
-  const pages = { home: 'Homepage', about: 'The House', vault: 'The Vault', contact: 'Client care', lock: 'Locked page' };
+  const pages = { preorder: 'Preorder (0 weeks turns it off)', home: 'Homepage', about: 'The House', vault: 'The Vault', contact: 'Client care', lock: 'Locked page' };
   const groups = Object.groupBy(textRows, (row) => row.key.split('.')[0]);
   const order = [...Object.keys(pages).filter((key) => groups[key]), ...Object.keys(groups).filter((key) => !pages[key])];
   contentForm.innerHTML = order.map((group) => `

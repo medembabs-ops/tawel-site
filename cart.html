@@ -11,10 +11,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Inter:wght@400;500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'" />
-<script defer src="https://cdn.tailwindcss.com"></script>
-<script defer src="assets/tailwind-config.js"></script>
+<script src="assets/supabase-config.js" data-early></script>
 <link rel="preload" as="image" href="brand_assets/wordmark-bordeaux-1600.webp" />
 <link rel="stylesheet" href="assets/house.css" />
+<link rel="stylesheet" href="assets/tailwind.css" />
 </head>
 <body>
 
@@ -37,10 +37,11 @@
 
     <div id="cart-full" class="hidden grid min-[900px]:grid-cols-[1.7fr_1fr] gap-x-[8vw] gap-y-10 items-start">
       <div id="cart-items" class="cart-lines border-t border-[var(--rule)]"></div>
-      <aside class="min-[900px]:sticky min-[900px]:top-[calc(var(--header-h)+32px)] bg-ivory p-7 md:p-9">
+      <aside class="checkout-box min-[900px]:sticky min-[900px]:top-[calc(var(--header-h)+32px)] bg-ivory p-7 md:p-9">
         <div class="flex justify-between mb-1 text-[16px]"><span>Subtotal</span><span id="subtotal-value" class="tabular-nums"></span></div>
-        <p class="soft text-[13px] mb-7">Delivery is added at checkout.</p>
-        <a href="checkout.html" class="btn caps w-full">Checkout</a>
+        <p class="soft text-[13px] mb-5">Delivery is added at checkout.</p>
+        <div id="preorder-terms"></div>
+        <a href="checkout.html" class="btn caps w-full" data-checkout>Checkout</a>
         <p class="text-[13px] mt-5" data-content-key="contact.shipping_note">Complimentary returns within 14 days of delivery.</p>
       </aside>
     </div>
@@ -76,6 +77,7 @@
 
   bootPage(async () => {
     await loadProducts();
+    document.getElementById('preorder-terms').innerHTML = preorderTermsMarkup();
     renderCart();
     // The bag drawer can change the cart from this page too.
     document.getElementById('bag').addEventListener('close', renderCart);

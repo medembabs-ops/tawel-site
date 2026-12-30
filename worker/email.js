@@ -93,7 +93,9 @@ const EMAILS = {
     subject: 'Your Tawel Style order is confirmed',
     preview: 'We have your payment and are getting your order ready.',
     title: `Thank you, ${firstName(order)}`,
-    intro: 'We have your payment and are getting your order ready. We will email you again when it is on its way.',
+    intro: order.shipping_address?.preorder_weeks
+      ? `We have your payment. This is a preorder and ships in ${Number(order.shipping_address.preorder_weeks)} week${Number(order.shipping_address.preorder_weeks) === 1 ? '' : 's'}. We will reach out if anything changes, and email you again when it is on its way.`
+      : 'We have your payment and are getting your order ready. We will email you again when it is on its way.',
     photo: 'confirmed.jpg',
     photoAlt: 'Two players in burgundy and white Tawel Style rugby polos',
     itemsTitle: 'Your order',

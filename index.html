@@ -12,18 +12,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Inter:wght@400;500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'" />
-<script defer src="https://cdn.tailwindcss.com"></script>
-<script defer src="assets/tailwind-config.js"></script>
+<script src="assets/supabase-config.js" data-early></script>
 <link rel="preload" as="image" href="brand_assets/wordmark-bordeaux-1600.webp" />
 <link rel="stylesheet" href="assets/house.css" />
-<script>
-  // The full opening plays when the site is first opened (or reloaded), not on
-  // every click through it. See openSite() in assets/main.js.
-  try {
-    var nav = performance.getEntriesByType('navigation')[0];
-    if (!sessionStorage.getItem('tawel_opened') || (nav && nav.type === 'reload')) document.documentElement.classList.add('intro');
-  } catch (e) {}
-</script>
+<link rel="stylesheet" href="assets/tailwind.css" />
 <script>
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.addEventListener('pageshow', () => window.scrollTo(0, 0));
@@ -42,8 +34,16 @@
     <img alt="Two players cross the green in burgundy and white Well Beloved rugby polos" sizes="(min-aspect-ratio: 3/2) 100vw, 150vh" fetchpriority="high" data-content-key="images.lifestyle_seated" data-fallback="assets/img/lifestyle/well-beloved-seated.jpg" />
     <div class="hero-foot">
       <h1 class="display display-md" data-content-key="home.hero_tagline">To All We Ever Love</h1>
-      <a href="shop.html" class="link caps">Shop the collection</a>
+      <a href="#collection" class="btn btn-light caps"><span data-buy-now>Preorder now</span></a>
     </div>
+  </section>
+
+  <section id="collection" class="home-shop" aria-labelledby="collection-title">
+    <div class="home-shop-head">
+      <h2 id="collection-title" class="display display-md">The Collection</h2>
+      <p id="collection-note" class="soft text-[14px]"></p>
+    </div>
+    <div class="pieces" id="home-pieces"></div>
   </section>
 
   <section class="manifesto">
@@ -90,7 +90,13 @@
 <script src="assets/main.js"></script>
 <script>
   bootPage(async () => {
-    const [vaultPhotos] = await Promise.all([loadVaultPhotos(), loadProducts()]);
+    // The products come first: nothing further down the page holds them up.
+    const vaultLoading = loadVaultPhotos();
+    await loadProducts();
+    const pre = preorder();
+    document.querySelector('[data-buy-now]').textContent = pre ? 'Preorder now' : 'Shop now';
+    document.getElementById('collection-note').textContent = pre ? `Preorder. Ships in ${pre.time}.` : '';
+    document.getElementById('home-pieces').innerHTML = [...PRODUCTS].sort((a, b) => isSoldOut(a) - isSoldOut(b)).slice(0, 9).map(pieceMarkup).join('');
 
     // The four Debut photos are image slots (images.debut_1..4) with captions
     // (debut.subtitle_1..4), both edited from the admin panel. A slot whose
@@ -112,10 +118,12 @@
         ${caption ? `<p class="debut-cap display text-[21px] !leading-snug !tracking-[-0.01em]"><span>${STAR}${esc(caption)}</span></p>` : ''}
       </a>`).join('');
 
-    const big = vaultPhotos.at(-1)?.image || 'assets/img/lifestyle/well-beloved-back.png';
-    const small = vaultPhotos.at(-2)?.image || 'assets/img/lifestyle/well-beloved-seated.jpg';
-    document.getElementById('vault-big').innerHTML = picture(big, '', '(min-width: 900px) 58vw, 100vw');
-    document.getElementById('vault-small').innerHTML = picture(small, '', '(min-width: 900px) 28vw, 58vw');
+    vaultLoading.then((vaultPhotos) => {
+      const big = vaultPhotos.at(-1)?.image || 'assets/img/lifestyle/well-beloved-back.png';
+      const small = vaultPhotos.at(-2)?.image || 'assets/img/lifestyle/well-beloved-seated.jpg';
+      document.getElementById('vault-big').innerHTML = picture(big, '', '(min-width: 900px) 58vw, 100vw', 'fetchpriority="low"');
+      document.getElementById('vault-small').innerHTML = picture(small, '', '(min-width: 900px) 28vw, 58vw', 'fetchpriority="low"');
+    });
   });
 </script>
 </body>

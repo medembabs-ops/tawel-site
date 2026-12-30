@@ -11,18 +11,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Inter:wght@400;500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'" />
-<script defer src="https://cdn.tailwindcss.com"></script>
-<script defer src="assets/tailwind-config.js"></script>
+<script src="assets/supabase-config.js" data-early></script>
 <link rel="preload" as="image" href="brand_assets/wordmark-bordeaux-1600.webp" />
 <link rel="stylesheet" href="assets/house.css" />
-<script>
-  // The full opening plays when the site is first opened (or reloaded), not on
-  // every click through it. See openSite() in assets/main.js.
-  try {
-    var nav = performance.getEntriesByType('navigation')[0];
-    if (!sessionStorage.getItem('tawel_opened') || (nav && nav.type === 'reload')) document.documentElement.classList.add('intro');
-  } catch (e) {}
-</script>
+<link rel="stylesheet" href="assets/tailwind.css" />
 </head>
 <body>
 
@@ -66,7 +58,6 @@
     const { piece, tone } = splitName(product);
     const tones = PRODUCTS.filter((p) => splitName(p).piece === piece);
     const soldOut = isSoldOut(product);
-    const maxQty = product.stock === null || product.stock === undefined ? Infinity : Number(product.stock);
 
     document.getElementById('product-root').innerHTML = `
       <div class="pdp">
@@ -85,20 +76,7 @@
             <p class="mt-9 caps">Sold out</p>
             <p class="prose-house soft mt-2 mb-12">This piece is out of stock for now. Check back soon, or explore the rest of the collection.</p>
           ` : `
-            <form id="add-form" class="mt-9 mb-12">
-              <fieldset>
-                <legend class="mb-3 text-[14px]">Size</legend>
-                <div class="sizes">${product.sizes.map((size, i) => `<label><input type="radio" name="size" value="${esc(size)}" ${i === 0 ? 'checked' : ''} /><span class="text-[14px]">${esc(size)}</span></label>`).join('')}</div>
-              </fieldset>
-              <div class="flex items-stretch gap-3 mt-5">
-                <div class="qty">
-                  <button type="button" data-step="-1" aria-label="One fewer" disabled>−</button>
-                  <output id="qty-value" aria-label="Quantity">1</output>
-                  <button type="button" data-step="1" aria-label="One more" ${maxQty <= 1 ? 'disabled' : ''}>+</button>
-                </div>
-                <button type="submit" class="btn caps flex-1 !px-4">Add to bag</button>
-              </div>
-            </form>
+            <div class="mt-7 mb-10">${orderFormMarkup(product)}</div>
           `}
 
           <details class="fold" open>
@@ -118,23 +96,7 @@
 
     initZoom(document.querySelector('.pdp-media'));
 
-    if (!soldOut) {
-      const form = document.getElementById('add-form');
-      const qtyValue = document.getElementById('qty-value');
-      const [fewer, more] = form.querySelectorAll('[data-step]');
-      let qty = 1;
-      [fewer, more].forEach((btn) => btn.addEventListener('click', () => {
-        qty = Math.min(maxQty, Math.max(1, qty + Number(btn.dataset.step)));
-        qtyValue.textContent = qty;
-        fewer.disabled = qty <= 1;
-        more.disabled = qty >= maxQty;
-      }));
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        addToCart(product.id, new FormData(form).get('size'), qty);
-        openBag();
-      });
-    }
+    if (!soldOut) bindOrderForm(document.querySelector('.pdp .order-form'), product, openBag);
 
     // The other tones are already offered above, so lead with other pieces.
     const related = PRODUCTS.filter((p) => p !== product).sort((a, b) => tones.includes(a) - tones.includes(b)).slice(0, 3);

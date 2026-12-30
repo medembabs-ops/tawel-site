@@ -140,16 +140,157 @@ function productPicture(product, sizes, attrs, overlay = '') {
 
 function pieceMarkup(product) {
   const { piece, tone } = splitName(product);
-  const sizes = isSoldOut(product) ? '' : `<span class="piece-sizes caps" aria-hidden="true">${product.sizes.map((size) => `<span>${esc(size)}</span>`).join('')}</span>`;
+  const soldOut = isSoldOut(product);
   return `
-    <a href="product.html?id=${encodeURIComponent(product.id)}" class="piece">
-      ${productPicture(product, '(min-width: 900px) 26vw, 50vw', undefined, sizes)}
-      <div class="piece-info">
-        <span class="piece-name">${esc(piece)}</span>
-        <span class="piece-price">${formatPrice(product.price)}</span>
-        <span class="piece-tone">${esc(tone)}</span>
+    <article class="piece">
+      <a href="product.html?id=${encodeURIComponent(product.id)}">
+        ${productPicture(product, '(min-width: 900px) 26vw, 50vw')}
+        <div class="piece-info">
+          <span class="piece-name">${esc(piece)}</span>
+          <span class="piece-price">${formatPrice(product.price)}</span>
+          <span class="piece-tone">${esc(tone)}</span>
+        </div>
+      </a>
+      <button type="button" class="btn caps piece-buy" data-quick="${esc(product.id)}" aria-label="${soldOut ? 'Sold out' : buyLabel()}: ${esc(product.name)}" ${soldOut ? 'disabled' : ''}>${soldOut ? 'Sold out' : buyLabel()}</button>
+    </article>`;
+}
+
+// ---------------------------------------------------------------- Preorder
+// Everything is a preorder until the owner clears "Weeks" (or sets it to 0)
+// under Preorder in the admin's site copy. Then it's a normal shop again.
+function preorder() {
+  const weeks = Number(SITE_CONTENT['preorder.weeks'] ?? 3);
+  if (!(weeks > 0)) return null;
+  const reason = (SITE_CONTENT['preorder.reason'] ?? 'festive season production breaks').trim();
+  const time = `${weeks} week${weeks === 1 ? '' : 's'}`;
+  return { weeks, time, why: reason ? ` because of ${reason}` : '' };
+}
+
+const buyLabel = () => (preorder() ? 'Preorder' : 'Add to bag');
+
+// The size, quantity and buy button, on the product page and in the quick
+// order sheet. bindOrderForm() wires it up.
+function orderFormMarkup(product) {
+  const pre = preorder();
+  return `
+    <form class="order-form">
+      <fieldset>
+        <legend class="mb-3 text-[14px]">Size</legend>
+        <div class="sizes">${product.sizes.map((size, i) => `<label><input type="radio" name="size" value="${esc(size)}" ${i === 0 ? 'checked' : ''} /><span class="text-[14px]">${esc(size)}</span></label>`).join('')}</div>
+      </fieldset>
+      <div class="flex items-stretch gap-3 mt-5">
+        <div class="qty">
+          <button type="button" data-step="-1" aria-label="One fewer" disabled>−</button>
+          <output aria-label="Quantity">1</output>
+          <button type="button" data-step="1" aria-label="One more">+</button>
+        </div>
+        <button type="submit" class="btn caps flex-1 !px-4"></button>
       </div>
-    </a>`;
+      ${pre ? `<p class="preorder-note"><strong>Preorder.</strong> Ships in ${pre.time}${esc(pre.why)}.</p>` : ''}
+    </form>`;
+}
+
+function bindOrderForm(form, product, added) {
+  const maxQty = product.stock === null || product.stock === undefined ? Infinity : Number(product.stock);
+  const [fewer, more] = form.querySelectorAll('[data-step]');
+  const buy = form.querySelector('[type="submit"]');
+  let qty = 1;
+  const show = () => {
+    form.querySelector('output').textContent = qty;
+    fewer.disabled = qty <= 1;
+    more.disabled = qty >= maxQty;
+    buy.textContent = `${buyLabel()} · ${formatPrice(product.price * qty)}`;
+  };
+  show();
+  [fewer, more].forEach((btn) => btn.addEventListener('click', () => {
+    qty = Math.min(maxQty, Math.max(1, qty + Number(btn.dataset.step)));
+    show();
+  }));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    addToCart(product.id, new FormData(form).get('size'), qty);
+    added();
+  });
+}
+
+// Order without leaving the page: any [data-quick] button opens this sheet.
+function openQuick(product) {
+  const quick = document.getElementById('quick');
+  quick.innerHTML = `
+    <div class="bag-head">
+      <h2 class="caps" tabindex="-1" autofocus>${buyLabel()}</h2>
+      <button type="button" class="hbtn" data-close aria-label="Close">${ICON_CLOSE}</button>
+    </div>
+    <div class="quick-body">
+      <div class="quick-piece">
+        ${productPicture(product, '200px')}
+        <div>
+          <p>${esc(product.name)}</p>
+          <p class="mt-1 tabular-nums">${formatPrice(product.price)}</p>
+          <a href="product.html?id=${encodeURIComponent(product.id)}" class="link text-[13px] mt-1">See details</a>
+        </div>
+      </div>
+      ${orderFormMarkup(product)}
+    </div>`;
+  bindOrderForm(quick.querySelector('form'), product, () => {
+    quick.close();
+    openBag();
+  });
+  quick.showModal();
+}
+
+// The terms, right above every checkout button. Checkout stays shut until the
+// box is ticked; the tick is remembered until the browser is closed, or until
+// the number of weeks changes.
+const PREORDER_ACK = 'tawel_preorder_ack';
+
+function preorderAcknowledged() {
+  const pre = preorder();
+  try {
+    return !pre || sessionStorage.getItem(PREORDER_ACK) === String(pre.weeks);
+  } catch {
+    return false;
+  }
+}
+
+function preorderTermsMarkup() {
+  const pre = preorder();
+  if (!pre) return '';
+  return `
+    <div class="preorder-terms">
+      <p><strong>This is a preorder</strong></p>
+      <p>Ships in ${pre.time}${esc(pre.why)}. We'll reach out if anything changes.</p>
+      <label class="tick"><input type="checkbox" data-preorder-ack required ${preorderAcknowledged() ? 'checked' : ''} /><span>I know this ships in ${pre.time}</span></label>
+      <p class="tick-error" role="alert"></p>
+    </div>`;
+}
+
+function initOrdering() {
+  document.addEventListener('click', (e) => {
+    const quick = e.target.closest('[data-quick]');
+    if (quick) {
+      const product = getProductById(quick.dataset.quick);
+      if (product) openQuick(product);
+      return;
+    }
+    const checkout = e.target.closest('[data-checkout]');
+    if (!checkout) return;
+    const box = checkout.closest('.checkout-box').querySelector('[data-preorder-ack]');
+    if (!box || box.checked) return;
+    e.preventDefault();
+    box.closest('.preorder-terms').querySelector('.tick-error').textContent = 'Please tick this box to continue.';
+    box.focus();
+  });
+  document.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-preorder-ack]')) return;
+    const { checked } = e.target;
+    try {
+      if (checked) sessionStorage.setItem(PREORDER_ACK, String(preorder().weeks));
+      else sessionStorage.removeItem(PREORDER_ACK);
+    } catch { /* storage off: they tick it again at checkout */ }
+    document.querySelectorAll('[data-preorder-ack]').forEach((box) => { box.checked = checked; });
+    if (checked) document.querySelectorAll('.tick-error').forEach((el) => { el.textContent = ''; });
+  });
 }
 
 // ------------------------------------------------------------------ Header
@@ -175,6 +316,7 @@ function renderHeader() {
       <div class="flex">
         <button type="button" class="hbtn" id="menu-btn" aria-expanded="false" aria-controls="menu">${STAR}<span class="txt caps">Menu</span></button>
         <button type="button" class="hbtn only-wide" data-open="search">${ICON_SEARCH}<span class="txt caps">Search</span></button>
+        <a href="shop.html" class="hbtn only-wide caps">Shop</a>
       </div>
       <a href="index.html" class="brand" aria-label="Tawel Style, home"><img class="wordmark" alt="" data-content-key="images.wordmark" data-fallback="brand_assets/wordmark-bordeaux.png" /></a>
       <div class="flex">
@@ -194,7 +336,9 @@ function renderHeader() {
         <button type="button" class="hbtn" data-close aria-label="Close search">${ICON_CLOSE}</button>
       </form>
     </dialog>
-    <dialog class="sheet sheet-right" id="bag" aria-label="Your bag"></dialog>`);
+    <dialog class="sheet sheet-right" id="bag" aria-label="Your bag"></dialog>
+    <dialog class="sheet sheet-right sheet-quick" id="quick" aria-label="Choose your size"></dialog>`);
+  initOrdering();
 
   const header = document.querySelector('.site-header');
   const menu = document.getElementById('menu');
@@ -248,7 +392,7 @@ function renderHeader() {
     const vw = document.documentElement.clientWidth;
     const small = vw >= 900 ? 260 : 176;
     const big = vw >= 900 ? Math.min(vw * 0.54, window.innerHeight * 0.9, 1100) : vw * 0.88;
-    const eased = menuOpen ? 1 : Math.min(1, Math.max(0, window.scrollY / (window.innerHeight * 0.5)));
+    const eased = menuOpen ? 1 : Math.min(1, Math.max(0, window.scrollY / (hero.offsetHeight * 0.5)));
     const restY = (header.offsetHeight - small / 5.288) / 2;
     const y = header.offsetHeight * 0.92 * (1 - eased) + restY * eased;
     // Width rather than scale(): a scaled-down raster turns the mark's
@@ -280,6 +424,7 @@ function bagLineMarkup(line) {
         <span class="tabular-nums">${formatPrice(line.product.price * line.qty)}</span>
       </div>
       <p class="soft">${[tone, `Size ${line.size}`].filter(Boolean).map(esc).join(', ')}</p>
+      ${preorder() ? '<p><span class="preorder-tag caps">Preorder</span></p>' : ''}
       <div class="flex items-center justify-between mt-auto pt-4">
         <div class="qty">
           <button type="button" data-bag="decrease" data-index="${line.index}" aria-label="One fewer" ${line.qty <= 1 ? 'disabled' : ''}>−</button>
@@ -319,10 +464,11 @@ function renderBag() {
         : '<div class="py-16"><p class="display display-md mb-6">Your bag is empty.</p><a href="shop.html" class="link caps">Shop the collection</a></div>'}
     </div>
     ${lines.length ? `
-      <div class="bag-foot">
+      <div class="bag-foot checkout-box">
         <div class="flex justify-between mb-1"><span>Subtotal</span><span class="tabular-nums">${formatPrice(cartSubtotal())}</span></div>
-        <p class="soft text-[13px] mb-5">Delivery is added at checkout.</p>
-        <a href="checkout.html" class="btn caps w-full">Checkout</a>
+        <p class="soft text-[13px] mb-4">Delivery is added at checkout.</p>
+        ${preorderTermsMarkup()}
+        <a href="checkout.html" class="btn caps w-full" data-checkout>Checkout · ${formatPrice(cartSubtotal())}</a>
         <div class="text-center mt-3"><a href="cart.html" class="link caps">View bag</a></div>
       </div>` : ''}`;
 }
@@ -447,53 +593,17 @@ function initZoom(frame) {
 }
 
 // ----------------------------------------------------------------- Opening
-const SOFT_LANDING = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
-// Fonts and Tailwind load alongside the loader; hold the page back until both
-// are in (within reason), so it never appears half-dressed.
-async function stylesReady() {
-  const fonts = document.getElementById('fonts');
+// Give the fonts a moment, so the page rarely appears in the wrong ones, but
+// never keep a shopper waiting for them.
+async function fontsReady() {
+  const link = document.getElementById('fonts');
   const type = (async () => {
-    if (fonts && fonts.media !== 'all') await new Promise((done) => { fonts.addEventListener('load', done, { once: true }); });
+    if (link && link.media !== 'all') await new Promise((done) => { link.addEventListener('load', done, { once: true }); });
     await Promise.all(['400 40px "Bodoni Moda"', '400 13px "Jost"', '400 15px "Inter"'].map((font) => document.fonts.load(font)));
   })().catch(() => {});
-
-  const probe = document.createElement('i');
-  probe.className = 'hidden';
-  document.body.append(probe);
-  const utilities = (async () => {
-    while (probe.isConnected && getComputedStyle(probe).display !== 'none') await pause(16);
-  })();
-  await Promise.race([Promise.all([type, utilities]), pause(2500)]);
-  probe.remove();
-}
-
-// Cuts a picture into a grid of shards laid exactly over the original. They
-// come back in falling order: bottom row first, scattered across each row.
-function shatter(stage, layer) {
-  const box = stage.getBoundingClientRect();
-  const [cols, rows] = box.width > box.height ? [4, 3] : [3, 4];
-  const edge = (i, n, size) => Math.round((i * size) / n);
-  const shards = [];
-  for (let row = rows - 1; row >= 0; row -= 1) {
-    const order = [...Array(cols).keys()].sort((a, b) => ((a * 2 + row) % cols) - ((b * 2 + row) % cols) || a - b);
-    order.forEach((col) => {
-      const x = edge(col, cols, box.width);
-      const y = edge(row, rows, box.height);
-      const shard = document.createElement('div');
-      shard.className = 'shard';
-      shard.style.cssText = `left:${box.left + x}px;top:${box.top + y}px;width:${edge(col + 1, cols, box.width) - x}px;height:${edge(row + 1, rows, box.height) - y}px`;
-      const copy = stage.cloneNode(true);
-      copy.removeAttribute('id');
-      copy.querySelector('.hero-foot')?.remove();
-      copy.style.cssText += `;visibility:visible;position:absolute;inset:auto;min-height:0;margin:0;left:${-x}px;top:${-y}px;width:${box.width}px;height:${box.height}px`;
-      shard.append(copy);
-      layer.append(shard);
-      shards.push(shard);
-    });
-  }
-  return shards;
+  await Promise.race([type, pause(500)]);
 }
 
 // Splits a line of text into letters that can move on their own, without
@@ -546,156 +656,28 @@ function splitLetters(el) {
   };
 }
 
-async function openSite() {
-  const loader = document.getElementById('loader');
-  const root = document.documentElement;
-  if (!loader) return;
+// Lifts the loader, which only shows if a page is slow. The first time the
+// homepage opens, its headline drops in letter by letter over the photo; the
+// page is already usable underneath.
+function openSite() {
+  document.getElementById('loader')?.remove();
+  const title = document.querySelector('.hero-foot h1');
+  if (!title || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try {
+    if (sessionStorage.getItem('tawel_opened')) return;
+    sessionStorage.setItem('tawel_opened', '1');
+  } catch { return; }
 
-  const intro = root.classList.contains('intro') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!intro) {
-    root.classList.remove('intro');
-    const shown = Number(getComputedStyle(loader).opacity);
-    if (shown > 0.05) await loader.animate({ opacity: [shown, 0] }, { duration: 200, easing: 'ease' }).finished;
-    loader.remove();
-    return;
-  }
-
-  // Any tap, key or scroll goes straight to the page.
-  const running = new Set();
-  let skipped = false;
-  const skip = () => {
-    skipped = true;
-    running.forEach((animation) => animation.finish());
-  };
-  const skipEvents = ['pointerdown', 'keydown', 'wheel', 'touchmove'];
-  skipEvents.forEach((type) => window.addEventListener(type, skip, { passive: true }));
-  const play = (el, frames, options) => {
-    const animation = el.animate(frames, { easing: SOFT_LANDING, fill: 'both', ...options });
-    running.add(animation);
-    if (skipped) animation.finish();
-    return animation.finished;
-  };
-  // translate and rotate rather than transform, which some of these already use.
-  const fall = (elements, start = 0) => Promise.all(elements.map((el, i) => play(
-    el,
-    { translate: ['0 -72px', '0 0'], rotate: [`${i % 2 ? 2.5 : -2.5}deg`, '0deg'], opacity: [0, 1] },
-    { duration: 700, delay: start + i * 70, fill: 'backwards' },
-  )));
-
-  // Drops in and bounces twice, each time lower.
+  const headline = splitLetters(title);
   const down = 'cubic-bezier(0.5, 0, 0.9, 0.6)';
   const up = 'cubic-bezier(0.1, 0.4, 0.5, 1)';
-  const bounce = (el, i, { height, delay, duration = 950 }) => play(
-    el,
-    [
-      { translate: `0 ${-height}px`, rotate: `${i % 2 ? 14 : -14}deg`, opacity: 0, easing: down },
-      { opacity: 1, offset: 0.2 },
-      { translate: '0 0', rotate: '0deg', offset: 0.42, easing: up },
-      { translate: `0 ${-height * 0.2}px`, offset: 0.6, easing: down },
-      { translate: '0 0', offset: 0.78, easing: up },
-      { translate: `0 ${-height * 0.05}px`, offset: 0.88, easing: down },
-      { translate: '0 0', rotate: '0deg', opacity: 1 },
-    ],
-    { duration, delay, easing: 'linear', fill: 'backwards' },
-  );
-
-  const mark = loader.querySelector('.loader-mark');
-  const nib = loader.querySelector('.nib');
-  const hero = document.getElementById('landing-hero');
-  const stage = hero || document.querySelector('.lock-photo, .pdp-media');
-
-  try {
-    // Let the signature finish, and have the picture ready to cut.
-    const writing = mark.querySelector('.wordmark').getAnimations()[0];
-    if (writing) running.add(writing);
-    const photo = stage?.querySelector('img');
-    await Promise.all([writing?.finished, photo && Promise.race([photo.decode().catch(() => {}), pause(2200)])]);
-
-    const dropShards = () => {
-      const bottom = window.innerHeight;
-      return Promise.all(shatter(stage, loader).map((shard, i) => play(
-        shard,
-        { transform: [`translateY(${-bottom - 40}px) rotate(${i % 2 ? 5 : -5}deg)`, 'none'] },
-        { duration: 850, delay: i * 62 },
-      )));
-    };
-
-    play(nib, { opacity: [1, 0] }, { duration: 200, easing: 'ease' });
-
-    if (hero) {
-      // The picture lands on the maroon while the signature travels from the
-      // centre to the masthead, so the page is already there underneath.
-      const target = document.querySelector('.site-header .brand img');
-      target.classList.remove('ink-write');
-      const from = mark.getBoundingClientRect();
-      const to = target.getBoundingClientRect();
-      const landing = dropShards();
-      mark.style.cssText = `left:${to.left}px;top:${to.top}px;width:${to.width}px;translate:none;transform-origin:0 0`;
-      await Promise.all([landing, play(
-        mark,
-        { transform: [`translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`, 'none'] },
-        { duration: 1350, delay: 120, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
-      )]);
-      loader.remove();
-      // Then the words drop in a letter at a time: the headline, and the link
-      // close behind it with its underline drawn last.
-      const title = document.querySelector('.hero-foot h1');
-      const link = document.querySelector('.hero-foot .link');
-      const headline = splitLetters(title);
-      const action = splitLetters(link);
-      const linkAt = 420;
-      // On a phone the link sits under the headline: a short drop keeps its
-      // letters from falling through the words above.
-      const stacked = link.getBoundingClientRect().top >= title.getBoundingClientRect().bottom;
-      try {
-        await Promise.all([
-          ...[...document.querySelectorAll('.site-header .hbtn')].filter((el) => el.offsetParent)
-            .map((el, i) => bounce(el, i, { height: 60, delay: i * 90 })),
-          ...headline.letters.map((el, i) => bounce(el, i, { height: 90, delay: 120 + i * 48 })),
-          ...action.letters.map((el, i) => bounce(el, i, { height: stacked ? 20 : 56, delay: linkAt + i * 36 })),
-          play(
-            link,
-            { transform: ['scaleX(0)', 'none'], transformOrigin: ['left', 'left'] },
-            { duration: 700, delay: linkAt + action.letters.length * 36 + 250, pseudoElement: '::after', fill: 'backwards' },
-          ),
-        ]);
-      } finally {
-        headline.restore();
-        action.restore();
-      }
-    } else {
-      // Elsewhere the maroon drops away and the page's own pieces fall in.
-      const inView = (el) => {
-        const box = el.getBoundingClientRect();
-        return box.width > 0 && box.top < window.innerHeight && box.bottom > 0;
-      };
-      const pieces = [...document.querySelectorAll('.site-header .hbtn, .site-header .brand, .lock-copy > *, main h1, main .filters, main .prose-house, main .piece, .pdp-info > *, main dl, main form')]
-        .filter((el, _, all) => inView(el) && !all.some((other) => other !== el && other.contains(el)));
-      // These arrive by falling, so they don't also unroll.
-      pieces.forEach((el) => [el, ...el.querySelectorAll('.m-wait')].forEach((part) => part.classList.remove('m-wait')));
-      if (stage) stage.style.visibility = 'hidden';
-      document.querySelector('.lock .ink-write')?.classList.remove('ink-write');
-
-      const falling = fall(pieces, 420);
-      await Promise.all([loader.querySelector('.loader-field'), mark].map((el) => play(
-        el,
-        { transform: ['none', `translateY(${window.innerHeight + 10}px)`] },
-        { duration: 650, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
-      )));
-      if (stage) {
-        await dropShards();
-        stage.style.visibility = '';
-      }
-      loader.remove();
-      await falling;
-    }
-  } finally {
-    skipEvents.forEach((type) => window.removeEventListener(type, skip));
-    if (stage) stage.style.visibility = '';
-    loader.remove();
-    root.classList.remove('intro');
-    try { sessionStorage.setItem('tawel_opened', '1'); } catch { /* storage off: it simply plays again */ }
-  }
+  Promise.all(headline.letters.map((el, i) => el.animate([
+    { translate: '0 -90px', rotate: `${i % 2 ? 14 : -14}deg`, opacity: 0, easing: down },
+    { opacity: 1, offset: 0.2 },
+    { translate: '0 0', rotate: '0deg', offset: 0.42, easing: up },
+    { translate: '0 -18px', offset: 0.6, easing: down },
+    { translate: '0 0', rotate: '0deg', opacity: 1 },
+  ], { duration: 800, delay: i * 32, fill: 'backwards' }).finished)).finally(headline.restore);
 }
 
 // ---------------------------------------------------------------- Visitors
@@ -735,8 +717,8 @@ async function bootPage(render, { evenIfLocked = false } = {}) {
     initMotion();
   } finally {
     kernDisplay();
-    await stylesReady();
+    await fontsReady();
     document.body.style.visibility = 'visible';
-    await openSite();
+    openSite();
   }
 }

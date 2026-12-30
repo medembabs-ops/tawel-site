@@ -6,6 +6,11 @@ async function loadProducts() {
     console.warn('Supabase not configured — see assets/supabase-client.js');
     return PRODUCTS;
   }
+  const early = await EARLY.products;
+  if (early) {
+    PRODUCTS = early;
+    return PRODUCTS;
+  }
   const { data, error } = await supabaseClient
     .from('products')
     .select('*')

@@ -9,7 +9,8 @@ async function loadSiteContent() {
     console.warn('Supabase not configured — see assets/supabase-client.js');
     return SITE_CONTENT;
   }
-  const { data, error } = await supabaseClient.from('site_content').select('key, value');
+  const early = await EARLY.content;
+  const { data, error } = early ? { data: early } : await supabaseClient.from('site_content').select('key, value');
 
   if (error) {
     console.error('Failed to load site content:', error.message);

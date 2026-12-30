@@ -143,6 +143,14 @@ test('creates an order and a naira Bachs checkout for the catalogue total', asyn
   assert.equal(state.session.cancel_url, 'https://www.tawelstyle.com/checkout');
 });
 
+test('keeps the preorder time the customer agreed to, and refuses a made-up one', async t => {
+  const state = setUp(t);
+  assert.equal((await post('initialize', { ...fixture, preorder_weeks: 'soon' })).status, 400);
+  assert.equal(state.order, undefined);
+  assert.equal((await post('initialize', { ...fixture, preorder_weeks: 3 })).status, 200);
+  assert.equal(state.order.shipping_address.preorder_weeks, 3);
+});
+
 test('rejects a checkout address outside Bachs and explains the card limit', async t => {
   const state = setUp(t);
   state.checkoutUrl = 'https://checkout.example.com/c/fixture';

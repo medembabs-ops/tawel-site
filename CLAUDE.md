@@ -31,6 +31,9 @@
 - Placeholder images: `https://placehold.co/WIDTHxHEIGHT`
 - Mobile-first responsive
 
+## Styles on the shop pages
+- Shop pages load a built file, `assets/tailwind.css`, not the Tailwind CDN, so they open faster. After adding or changing a Tailwind class in any shop page, `assets/main.js` or `assets/site-content.js`, run `npm run css`. Only `admin.html` still uses the CDN.
+
 ## Brand Assets
 - Always check the `brand_assets/` folder before designing. It may contain logos, color guides, style guides, or images.
 - If assets exist there, use them. Do not use placeholders where real assets are available.
